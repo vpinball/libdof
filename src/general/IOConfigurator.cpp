@@ -23,9 +23,6 @@ void IOConfigurator::Initialize()
 #ifdef __HIDAPI__
    hid_init();
 #ifdef __APPLE__
-   // hidapi seizes devices on macOS by default, and macOS refuses to let an app seize
-   // an interface it has claimed as a keyboard. A Pinscape Pico puts its feedback
-   // controller in the same interface as its keyboard, so open devices shared.
    hid_darwin_set_open_exclusive(0);
 #endif
 #endif

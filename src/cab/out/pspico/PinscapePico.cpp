@@ -424,12 +424,6 @@ void PinscapePico::FindDevices()
                hid_close(fp);
             }
          }
-         else
-         {
-            const wchar_t* error = hid_error(nullptr);
-            std::wstring ws(error ? error : L"unknown error");
-            Log::Write(StringExtensions::Build("Pinscape Pico: could not open HID device {0}: {1}", { std::string(cur->path), std::string(ws.begin(), ws.end()) }));
-         }
       }
 
       cur = cur->next;
