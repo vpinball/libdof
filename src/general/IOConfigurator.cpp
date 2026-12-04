@@ -5,6 +5,9 @@
 #include "../cab/out/ps/Pinscape.h"
 #include "../cab/out/pspico/PinscapePico.h"
 #include "../cab/out/lw/LedWiz.h"
+#ifdef __APPLE__
+#include <hidapi/hidapi_darwin.h>
+#endif
 #endif
 #ifdef __LIBUSB__
 #include "../cab/out/pac/PacDriveSingleton.h"
@@ -19,6 +22,9 @@ void IOConfigurator::Initialize()
 {
 #ifdef __HIDAPI__
    hid_init();
+#ifdef __APPLE__
+   hid_darwin_set_open_exclusive(0);
+#endif
 #endif
 }
 
