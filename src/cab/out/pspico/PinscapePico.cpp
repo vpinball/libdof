@@ -391,7 +391,7 @@ void PinscapePico::FindDevices()
 
    while (cur)
    {
-      if (cur->usage_page == 0x06 && cur->usage == 0x00)
+      if ((cur->usage_page == 0x06 && cur->usage == 0x00) || (cur->usage_page == 0xFF06 && cur->usage == 0x01))
       {
          hid_device* fp = hid_open_path(cur->path);
          if (fp)
