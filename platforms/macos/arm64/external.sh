@@ -67,6 +67,7 @@ cmake \
    -B build
 cmake --build build -- -j${NUM_PROCS}
 cp -r hidapi ../../third-party/include/
+cp mac/hidapi_darwin.h ../../third-party/include/hidapi/
 cp -a build/src/mac/libhidapi.{dylib,*.dylib} ../../third-party/runtime-libs/macos/arm64/
 cd ..
 
