@@ -6,6 +6,8 @@
 #include "ILayerToy.h"
 #include "../../../general/analog/AnalogAlpha.h"
 #include "../../../general/Curve.h"
+#include <tinyxml2/tinyxml2.h>
+#include <string>
 #include <vector>
 
 namespace DOF
@@ -37,6 +39,9 @@ public:
 
    const std::string& GetFadingCurveName() const { return m_fadingCurveName; }
    void SetFadingCurveName(const std::string& name) { m_fadingCurveName = name; }
+
+   bool FromXml(const tinyxml2::XMLElement* element);
+   std::string GetXmlElementName() const { return "AnalogAlphaToy"; }
 
 protected:
    int GetResultingValue();

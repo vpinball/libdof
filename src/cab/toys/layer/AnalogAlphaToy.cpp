@@ -4,6 +4,7 @@
 #include "../../../Log.h"
 #include "../../../general/StringExtensions.h"
 #include "../../CabinetOutputList.h"
+#include "../../../general/CurveList.h"
 #include "AlphaMappingTable.h"
 
 #include <algorithm>
@@ -110,6 +111,24 @@ int AnalogAlphaToy::GetResultingValue()
    }
 }
 
+bool AnalogAlphaToy::FromXml(const tinyxml2::XMLElement* element)
+{
+   if (!element)
+      return false;
+
+   auto load = [&](const char* name, auto setter)
+   {
+      const tinyxml2::XMLElement* elem = element->FirstChildElement(name);
+      if (elem && elem->GetText())
+         setter(std::string(elem->GetText()));
+   };
+
+   load("Name", [this](const std::string& v) { SetName(v); });
+   load("OutputName", [this](const std::string& v) { SetOutputName(v); });
+   load("FadingCurveName", [this](const std::string& v) { SetFadingCurveName(v); });
+   return true;
+}
+
 void AnalogAlphaToy::InitFadingCurve(Cabinet* cabinet)
 {
    if (m_fadingCurve != nullptr)
@@ -118,7 +137,11 @@ void AnalogAlphaToy::InitFadingCurve(Cabinet* cabinet)
       m_fadingCurve = nullptr;
    }
 
-   if (m_fadingCurveName == "Linear")
+   if (cabinet != nullptr && cabinet->GetCurves() != nullptr && cabinet->GetCurves()->Contains(m_fadingCurveName))
+   {
+      m_fadingCurve = new Curve(*cabinet->GetCurves()->GetByName(m_fadingCurveName));
+   }
+   else if (m_fadingCurveName == "Linear")
    {
       m_fadingCurve = new Curve(Curve::CurveTypeEnum::Linear);
    }
