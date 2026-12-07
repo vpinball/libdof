@@ -446,25 +446,17 @@ bool Cabinet::FromXml(const tinyxml2::XMLElement* element)
             {
                AnalogAlphaToy* analogToy = new AnalogAlphaToy();
                if (analogToy->FromXml(toyElement))
-               {
                   m_toys->push_back(analogToy);
-               }
                else
-               {
                   delete analogToy;
-               }
             }
             else if (std::string(toyType) == "RGBAToy")
             {
                RGBAToy* rgbaToy = new RGBAToy();
                if (rgbaToy->FromXml(toyElement))
-               {
                   m_toys->push_back(rgbaToy);
-               }
                else
-               {
                   delete rgbaToy;
-               }
             }
             else if (std::string(toyType) == "LedStrip")
             {

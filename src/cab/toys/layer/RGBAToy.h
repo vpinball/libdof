@@ -44,7 +44,6 @@ public:
    void SetFadingCurveName(const std::string& name) { m_fadingCurveName = name; }
 
    bool FromXml(const tinyxml2::XMLElement* element);
-   std::string GetXmlElementName() const { return "RGBAToy"; }
 
    virtual const std::string& GetOutputNameBlue() const override { return m_outputNameBlue; }
    virtual void SetOutputNameBlue(const std::string& name) override { m_outputNameBlue = name; }
@@ -54,6 +53,8 @@ public:
    virtual void SetOutputNameRed(const std::string& name) override { m_outputNameRed = name; }
 
 private:
+   void InitFadingCurve(Cabinet* cabinet);
+
    LayerDictionary<RGBAColor> m_layers;
 
    std::string m_outputNameRed;

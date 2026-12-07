@@ -41,7 +41,6 @@ public:
    void SetFadingCurveName(const std::string& name) { m_fadingCurveName = name; }
 
    bool FromXml(const tinyxml2::XMLElement* element);
-   std::string GetXmlElementName() const { return "AnalogAlphaToy"; }
 
 protected:
    int GetResultingValue();
@@ -54,7 +53,7 @@ private:
    IOutput* m_output;
    std::string m_outputName;
    std::string m_fadingCurveName;
-   Curve* m_fadingCurve;
+   Curve m_fadingCurve;
    Cabinet* m_cabinet;
 };
 
