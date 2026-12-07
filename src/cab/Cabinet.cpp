@@ -12,6 +12,8 @@
 #include "toys/ToyList.h"
 #include "toys/lwequivalent/LedWizEquivalent.h"
 #include "toys/hardware/LedStrip.h"
+#include "toys/layer/RGBAToy.h"
+#include "toys/layer/AnalogAlphaToy.h"
 #include "schedules/ScheduledSettings.h"
 #include "sequencer/SequentialOutputSettings.h"
 #include "overrides/TableOverrideSettings.h"
@@ -439,6 +441,22 @@ bool Cabinet::FromXml(const tinyxml2::XMLElement* element)
                {
                   delete ledWizEquivalent;
                }
+            }
+            else if (std::string(toyType) == "AnalogAlphaToy")
+            {
+               AnalogAlphaToy* analogToy = new AnalogAlphaToy();
+               if (analogToy->FromXml(toyElement))
+                  m_toys->push_back(analogToy);
+               else
+                  delete analogToy;
+            }
+            else if (std::string(toyType) == "RGBAToy")
+            {
+               RGBAToy* rgbaToy = new RGBAToy();
+               if (rgbaToy->FromXml(toyElement))
+                  m_toys->push_back(rgbaToy);
+               else
+                  delete rgbaToy;
             }
             else if (std::string(toyType) == "LedStrip")
             {

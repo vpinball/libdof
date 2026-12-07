@@ -6,6 +6,9 @@
 #include "ILayerToy.h"
 #include "../../../general/color/RGBAColor.h"
 #include "../../../general/color/RGBColor.h"
+#include "../../../general/Curve.h"
+#include <tinyxml2/tinyxml2.h>
+#include <string>
 #include <vector>
 
 namespace DOF
@@ -37,6 +40,11 @@ public:
 
    RGBColor GetResultingData();
 
+   const std::string& GetFadingCurveName() const { return m_fadingCurveName; }
+   void SetFadingCurveName(const std::string& name) { m_fadingCurveName = name; }
+
+   bool FromXml(const tinyxml2::XMLElement* element);
+
    virtual const std::string& GetOutputNameBlue() const override { return m_outputNameBlue; }
    virtual void SetOutputNameBlue(const std::string& name) override { m_outputNameBlue = name; }
    virtual const std::string& GetOutputNameGreen() const override { return m_outputNameGreen; }
@@ -45,11 +53,15 @@ public:
    virtual void SetOutputNameRed(const std::string& name) override { m_outputNameRed = name; }
 
 private:
+   void InitFadingCurve(Cabinet* cabinet);
+
    LayerDictionary<RGBAColor> m_layers;
 
    std::string m_outputNameRed;
    std::string m_outputNameGreen;
    std::string m_outputNameBlue;
+   std::string m_fadingCurveName;
+   Curve m_fadingCurve;
 
    IOutput* m_redOutput;
    IOutput* m_greenOutput;
