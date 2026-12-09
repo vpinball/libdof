@@ -3,7 +3,7 @@
 #include "../EffectEffectBase.h"
 #include "../../table/TableElementData.h"
 #include "../../pinballsupport/Action.h"
-#include <functional>
+#include <deque>
 
 namespace DOF
 {
@@ -30,7 +30,7 @@ private:
 
    int m_delayMs;
    Action m_afterDelayCallback;
-   TableElementData m_delayTableElementData;
+   std::deque<TableElementData> m_pendingTriggers;
 };
 
 }
