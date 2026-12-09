@@ -11,7 +11,6 @@ namespace DOF
 
 ExtendDurationEffect::ExtendDurationEffect()
    : m_durationMs(500)
-   , m_delayedData()
    , m_extendedDurationEndCallback(this, &ExtendDurationEffect::ExtendedDurationEnd)
 {
 }
@@ -30,8 +29,7 @@ void ExtendDurationEffect::Trigger(TableElementData* tableElementData)
       {
          if (m_durationMs > 0)
          {
-            m_delayedData = *tableElementData;
-            m_table->GetPinball()->GetAlarms()->RegisterAlarm(m_durationMs, m_extendedDurationEndCallback, true);
+            m_table->GetPinball()->GetAlarms()->RegisterAlarm(m_durationMs, m_extendedDurationEndCallback, *tableElementData, true);
          }
          else
          {
@@ -41,7 +39,7 @@ void ExtendDurationEffect::Trigger(TableElementData* tableElementData)
    }
 }
 
-void ExtendDurationEffect::ExtendedDurationEnd() { TriggerTargetEffect(&m_delayedData); }
+void ExtendDurationEffect::ExtendedDurationEnd(TableElementData* data) { TriggerTargetEffect(data); }
 
 void ExtendDurationEffect::Finish()
 {

@@ -3,7 +3,7 @@
 #include "../EffectEffectBase.h"
 #include "../../table/TableElementData.h"
 #include "../../pinballsupport/Action.h"
-#include <deque>
+#include <functional>
 
 namespace DOF
 {
@@ -26,11 +26,10 @@ protected:
    virtual void DeserializeFromXml(const tinyxml2::XMLElement* element) override;
 
 private:
-   void AfterDelay();
+   void AfterDelay(TableElementData* data);
 
    int m_delayMs;
    Action m_afterDelayCallback;
-   std::deque<TableElementData> m_pendingTriggers;
 };
 
 }

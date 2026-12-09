@@ -23,10 +23,9 @@ protected:
    virtual void DeserializeFromXml(const tinyxml2::XMLElement* element) override;
 
 private:
-   void ExtendedDurationEnd();
+   void ExtendedDurationEnd(TableElementData* data);
 
    int m_durationMs;
-   TableElementData m_delayedData;
    Action m_extendedDurationEndCallback;
 };
 

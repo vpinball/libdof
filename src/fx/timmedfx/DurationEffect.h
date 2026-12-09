@@ -31,12 +31,11 @@ protected:
    virtual void DeserializeFromXml(const tinyxml2::XMLElement* element) override;
 
 private:
-   void DurationEnd();
+   void DurationEnd(TableElementData* tableElementData);
 
    RetriggerBehaviourEnum m_retriggerBehaviour;
    int m_durationMs;
    bool m_active;
-   TableElementData m_durationTableElementData;
    Action m_durationEndCallback;
 };
 

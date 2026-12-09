@@ -23,8 +23,7 @@ void DelayEffect::Trigger(TableElementData* tableElementData)
    {
       if (m_delayMs > 0)
       {
-         m_pendingTriggers.push_back(*tableElementData);
-         m_table->GetPinball()->GetAlarms()->RegisterAlarm(m_delayMs, m_afterDelayCallback, true);
+         m_table->GetPinball()->GetAlarms()->RegisterAlarm(m_delayMs, m_afterDelayCallback, *tableElementData, true);
       }
       else
       {
@@ -33,15 +32,7 @@ void DelayEffect::Trigger(TableElementData* tableElementData)
    }
 }
 
-void DelayEffect::AfterDelay()
-{
-   if (m_pendingTriggers.empty())
-      return;
-
-   TableElementData trigger = std::move(m_pendingTriggers.front());
-   m_pendingTriggers.pop_front();
-   TriggerTargetEffect(&trigger);
-}
+void DelayEffect::AfterDelay(TableElementData* data) { TriggerTargetEffect(data); }
 
 void DelayEffect::Init(Table* table) { EffectEffectBase::Init(table); }
 
@@ -54,7 +45,6 @@ void DelayEffect::Finish()
    catch (...)
    {
    }
-   m_pendingTriggers.clear();
    EffectEffectBase::Finish();
 }
 
