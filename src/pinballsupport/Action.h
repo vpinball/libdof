@@ -12,7 +12,6 @@ public:
       : m_target(nullptr)
       , m_method(nullptr)
       , m_hasParameter(false)
-      , m_parameter(nullptr)
    {
    }
 
@@ -21,17 +20,15 @@ public:
       : m_target(static_cast<void*>(instance))
       , m_method(reinterpret_cast<void*&>(method))
       , m_hasParameter(false)
-      , m_parameter(nullptr)
       , m_function([instance, method]() { (instance->*method)(); })
    {
    }
 
    template <typename T, typename P>
-   Action(T* instance, void (T::*method)(P*), P* parameter)
+   Action(T* instance, void (T::*method)(P*))
       : m_target(static_cast<void*>(instance))
       , m_method(reinterpret_cast<void*&>(method))
       , m_hasParameter(true)
-      , m_parameter(static_cast<void*>(parameter))
       , m_parameterizedFunction([instance, method](void* param) { (instance->*method)(static_cast<P*>(param)); })
    {
    }
@@ -63,7 +60,6 @@ private:
    void* m_target;
    void* m_method;
    bool m_hasParameter;
-   void* m_parameter;
    std::function<void()> m_function;
    std::function<void(void*)> m_parameterizedFunction;
 };
