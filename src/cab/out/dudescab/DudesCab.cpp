@@ -729,7 +729,7 @@ void DudesCab::Device::SendCommand(RIDType rid, uint8_t command, const std::vect
    std::vector<uint8_t> data = parameters;
 
    uint8_t bufferOffset = 5;
-   uint8_t partSize = 60;
+   uint8_t partSize = rid == RIDType::RIDOutputsMx ? 59 : 60;
    uint8_t nbParts = static_cast<uint8_t>((data.size() / partSize) + 1);
 
    for (uint8_t i = 0; i < nbParts; i++)
