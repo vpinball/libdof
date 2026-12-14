@@ -32,6 +32,7 @@ private:
    PinOneCommunication* m_pinOneCommunication = nullptr;
    PinOneHidDevice* m_hidDevice = nullptr;
    std::string m_hidDevicePath;
+   uint16_t m_hidVendorID = 0;
    uint16_t m_hidProductID = 0;
 
    std::vector<uint8_t> m_oldOutputValues;
