@@ -326,6 +326,13 @@ void FT245RBitbangController::Connect()
       {
          throw std::runtime_error("Failed to set bitbang mode");
       }
+
+      // libftdi opens the chip at 9600 baud, a bitbang clock at which the outputs switch seconds late. libftdi multiplies this value by 4 in bitbang mode (62500 baud).
+      status = m_ftdi->SetBaudRate(15625);
+      if (status != FTDI::FT_OK)
+      {
+         throw std::runtime_error("Failed to set bitbang baud rate");
+      }
    }
    catch (const std::exception& e)
    {
