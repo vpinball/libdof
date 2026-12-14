@@ -136,7 +136,7 @@ catch (const std::exception& e)
 
 With strict setup on, `Init` throws, with the cause in the message, when:
 
-- the global config (`directoutputconfig/GlobalConfig_B2SServer.xml` under the base path) is missing or cannot be loaded
+- the global config (`GlobalConfig_B2SServer.xml` in the base path's `directoutputconfig` or `Config` folder, or in the base path itself) is missing or cannot be loaded
 - the cabinet config that the global config names does not exist or cannot be parsed
 - an output controller of a known type in the cabinet config cannot be read from its XML
 

@@ -35,9 +35,16 @@ DOF::~DOF()
 
 static std::string GetGlobalConfigPath()
 {
-   std::string defaultGlobalConfigPath = Path::Combine(Config::GetInstance()->GetBasePath(), "directoutputconfig", "GlobalConfig_B2SServer.xml");
+   std::string basePath = Config::GetInstance()->GetBasePath();
+   std::string defaultGlobalConfigPath = Path::Combine(basePath, "directoutputconfig", "GlobalConfig_B2SServer.xml");
    if (FileInfo(defaultGlobalConfigPath).Exists())
       return defaultGlobalConfigPath;
+   std::string installConfigPath = Path::Combine(basePath, "Config", "GlobalConfig_B2SServer.xml");
+   if (FileInfo(installConfigPath).Exists())
+      return installConfigPath;
+   std::string installPath = Path::Combine(basePath, "GlobalConfig_B2SServer.xml");
+   if (FileInfo(installPath).Exists())
+      return installPath;
    std::string globalConfigPath = Path::Combine(".", "directoutputconfig", "GlobalConfig_B2SServer.xml");
    if (FileInfo(globalConfigPath).Exists())
       return globalConfigPath;
