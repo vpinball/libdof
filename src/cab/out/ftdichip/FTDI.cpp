@@ -3,6 +3,7 @@
 #include "../../../general/StringExtensions.h"
 #include <algorithm>
 #include <cstring>
+#include <chrono>
 
 namespace DOF
 {
@@ -12,6 +13,7 @@ std::mutex FTDI::s_openMutex;
 FTDI::FTDI()
    : m_ftdiContext(nullptr)
    , m_isOpen(false)
+   , m_keepReaderAlive(false)
 {
    m_ftdiContext = ftdi_new();
    if (!m_ftdiContext)
@@ -132,6 +134,7 @@ FTDI::FT_STATUS FTDI::OpenEx(const std::string& identifier, FT_OPEN_BY dwFlags)
    }
 
    m_isOpen = true;
+   StartReader();
    return FT_OK;
 }
 
@@ -140,6 +143,7 @@ FTDI::FT_STATUS FTDI::Close()
    if (!m_ftdiContext || !m_isOpen)
       return FT_DEVICE_NOT_OPENED;
 
+   StopReader();
    int result = ftdi_usb_close(m_ftdiContext);
    m_isOpen = false;
 
@@ -154,15 +158,11 @@ FTDI::FT_STATUS FTDI::Read(uint8_t* ftBuffer, uint32_t dwBytesToRead, uint32_t& 
    if (!ftBuffer)
       return FT_INVALID_PARAMETER;
 
-   int result = ftdi_read_data(m_ftdiContext, ftBuffer, static_cast<int>(dwBytesToRead));
-
-   if (result < 0)
-   {
-      dwBytesReturned = 0;
-      return ConvertLibftdiError(result);
-   }
-
-   dwBytesReturned = static_cast<uint32_t>(result);
+   std::lock_guard<std::mutex> lock(m_readLocker);
+   uint32_t count = (std::min)(dwBytesToRead, static_cast<uint32_t>(m_readBuffer.size()));
+   std::copy(m_readBuffer.begin(), m_readBuffer.begin() + count, ftBuffer);
+   m_readBuffer.erase(m_readBuffer.begin(), m_readBuffer.begin() + count);
+   dwBytesReturned = count;
    return FT_OK;
 }
 
@@ -254,6 +254,8 @@ FTDI::FT_STATUS FTDI::Purge(uint32_t dwMask)
 
    if (dwMask & 0x01)
    {
+      std::lock_guard<std::mutex> lock(m_readLocker);
+      m_readBuffer.clear();
       result = ftdi_tciflush(m_ftdiContext);
       if (result < 0)
          return ConvertLibftdiError(result);
@@ -267,6 +269,45 @@ FTDI::FT_STATUS FTDI::Purge(uint32_t dwMask)
    }
 
    return FT_OK;
+}
+
+void FTDI::StartReader()
+{
+   StopReader();
+   m_keepReaderAlive = true;
+   m_readerThread = std::thread(&FTDI::ReaderThreadDoIt, this);
+}
+
+void FTDI::StopReader()
+{
+   m_keepReaderAlive = false;
+   if (m_readerThread.joinable())
+      m_readerThread.join();
+}
+
+void FTDI::ReaderThreadDoIt()
+{
+   uint8_t buffer[512];
+
+   while (m_keepReaderAlive)
+   {
+      int result;
+      {
+         std::lock_guard<std::mutex> lock(m_readLocker);
+         result = ftdi_read_data(m_ftdiContext, buffer, sizeof(buffer));
+         if (result > 0)
+         {
+            m_readBuffer.insert(m_readBuffer.end(), buffer, buffer + result);
+            if (m_readBuffer.size() > 4096)
+               m_readBuffer.erase(m_readBuffer.begin(), m_readBuffer.begin() + (m_readBuffer.size() - 4096));
+         }
+      }
+
+      if (result < 0)
+         std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      else if (result == 0)
+         std::this_thread::sleep_for(std::chrono::milliseconds(1));
+   }
 }
 
 }
