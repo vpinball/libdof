@@ -4,6 +4,9 @@
 #include <memory>
 #include <functional>
 #include <mutex>
+#include <thread>
+#include <atomic>
+#include <deque>
 #include <libftdi1/ftdi.h>
 
 namespace DOF
@@ -94,8 +97,15 @@ private:
 
    struct ftdi_context* m_ftdiContext;
    bool m_isOpen;
+   std::thread m_readerThread;
+   std::atomic<bool> m_keepReaderAlive;
+   std::mutex m_readLocker;
+   std::deque<uint8_t> m_readBuffer;
 
    FT_STATUS ConvertLibftdiError(int error);
+   void StartReader();
+   void StopReader();
+   void ReaderThreadDoIt();
 };
 
 }

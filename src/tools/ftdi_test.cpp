@@ -101,7 +101,7 @@ public:
 
       m_isOpen = true;
 
-      result = ftdi_set_bitmode(m_ftdiContext, 0xFF, 0x01);
+      result = ftdi_set_bitmode(m_ftdiContext, 0xFF, 0x04);
       if (result < 0)
       {
          std::cout << "ERROR: Failed to set bitbang mode: " << ftdi_get_error_string(m_ftdiContext) << std::endl;
@@ -139,6 +139,9 @@ public:
          std::cout << "ERROR: FTDI write failed: " << ftdi_get_error_string(m_ftdiContext) << std::endl;
          return false;
       }
+
+      unsigned char in[64];
+      ftdi_read_data(m_ftdiContext, in, sizeof(in));
 
       return true;
    }
