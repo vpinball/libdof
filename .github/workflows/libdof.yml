@@ -62,12 +62,14 @@ jobs:
               make diffutils autoconf automake libtool \
               mingw-w64-ucrt-x86_64-gcc \
               mingw-w64-ucrt-x86_64-libwinpthread \
+              mingw-w64-ucrt-x86_64-ninja \
               mingw-w64-ucrt-x86_64-cmake"
           else
             /c/msys64/usr/bin/bash.exe -l -c "pacman -S --noconfirm \
               make diffutils autoconf automake libtool \
               mingw-w64-i686-gcc \
               mingw-w64-i686-libwinpthread \
+              mingw-w64-i686-ninja \
               mingw-w64-i686-cmake"
           fi
       - if: (matrix.platform == 'win-mingw')
@@ -76,6 +78,7 @@ jobs:
             make diffutils autoconf automake libtool \
             mingw-w64-ucrt-x86_64-gcc \
             mingw-w64-ucrt-x86_64-libwinpthread \
+            mingw-w64-ucrt-x86_64-ninja \
             mingw-w64-ucrt-x86_64-cmake"
       - if: (matrix.platform == 'macos' || matrix.platform == 'ios' || matrix.platform == 'ios-simulator' || matrix.platform == 'tvos')
         run: brew install autoconf automake libtool

@@ -318,10 +318,10 @@ void FT245RBitbangController::Connect()
       return;
    }
 
+   // Set FT245RL to synchronous bit-bang mode, used on sainsmart relay board
    try
    {
-      // C# uses FT_BIT_MODE_SYNC_BITBANG (0x04) via proprietary FTD2XX.dll. libftdi requires async bitbang (0x01) for equivalent behavior.
-      FTDI::FT_STATUS status = m_ftdi->SetBitMode(0xFF, 0x01);
+      FTDI::FT_STATUS status = m_ftdi->SetBitMode(0xFF, 0x04);
       if (status != FTDI::FT_OK)
       {
          throw std::runtime_error("Failed to set bitbang mode");

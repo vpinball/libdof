@@ -86,7 +86,7 @@ bool AlarmHandler::ProcessAlarms(TimePoint alarmTime)
    {
       std::lock_guard<std::recursive_mutex> lock(m_alarmMutex);
 
-      auto it = std::partition(m_alarmList.begin(), m_alarmList.end(), [alarmTime](const AlarmSetting& alarm) { return alarm.alarmTime > alarmTime; });
+      auto it = std::stable_partition(m_alarmList.begin(), m_alarmList.end(), [alarmTime](const AlarmSetting& alarm) { return alarm.alarmTime > alarmTime; });
 
       std::move(it, m_alarmList.end(), std::back_inserter(toExecute));
       m_alarmList.erase(it, m_alarmList.end());
@@ -94,7 +94,7 @@ bool AlarmHandler::ProcessAlarms(TimePoint alarmTime)
 
    bool alarmsExecuted = !toExecute.empty();
 
-   for (const auto& alarm : toExecute)
+   for (auto& alarm : toExecute)
    {
       try
       {
@@ -202,7 +202,7 @@ bool AlarmHandler::ProcessIntervalAlarms(TimePoint alarmTime)
    return alarmsExecuted;
 }
 
-void AlarmHandler::RegisterAlarm(int durationMs, AlarmCallback alarmHandler, void* parameter, bool doNotUnregister)
+void AlarmHandler::RegisterAlarm(int durationMs, AlarmCallback alarmHandler, const TableElementData& parameter, bool doNotUnregister)
 {
    std::lock_guard<std::recursive_mutex> lock(m_alarmMutex);
 

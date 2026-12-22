@@ -2,6 +2,7 @@
 
 #include "DOF/DOF.h"
 #include "Action.h"
+#include "../table/TableElementData.h"
 #include <functional>
 #include <vector>
 #include <mutex>
@@ -29,7 +30,7 @@ public:
 
    void RegisterAlarm(int durationMs, AlarmCallback alarmHandler, bool doNotUnregister = false);
    void UnregisterAlarm(AlarmCallback alarmHandler);
-   void RegisterAlarm(int durationMs, AlarmCallback alarmHandler, void* parameter, bool doNotUnregister = false);
+   void RegisterAlarm(int durationMs, AlarmCallback alarmHandler, const TableElementData& parameter, bool doNotUnregister = false);
 
    void RegisterIntervalAlarm(int intervalMs, AlarmCallback intervalAlarmHandler);
    void UnregisterIntervalAlarm(AlarmCallback intervalAlarmHandler);
@@ -41,18 +42,17 @@ private:
    {
       TimePoint alarmTime;
       AlarmCallback alarmHandler;
-      void* parameter;
+      TableElementData parameter;
       bool hasParameter;
 
       AlarmSetting(TimePoint time, AlarmCallback handler)
          : alarmTime(time)
          , alarmHandler(handler)
-         , parameter(nullptr)
          , hasParameter(false)
       {
       }
 
-      AlarmSetting(TimePoint time, AlarmCallback handler, void* param)
+      AlarmSetting(TimePoint time, AlarmCallback handler, const TableElementData& param)
          : alarmTime(time)
          , alarmHandler(handler)
          , parameter(param)
@@ -60,10 +60,10 @@ private:
       {
       }
 
-      void Execute() const
+      void Execute()
       {
          if (hasParameter)
-            alarmHandler(parameter);
+            alarmHandler(&parameter);
          else
             alarmHandler();
       }

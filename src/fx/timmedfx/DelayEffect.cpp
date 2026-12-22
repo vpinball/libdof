@@ -11,7 +11,6 @@ namespace DOF
 
 DelayEffect::DelayEffect()
    : m_delayMs(0)
-   , m_delayTableElementData()
    , m_afterDelayCallback(this, &DelayEffect::AfterDelay)
 {
 }
@@ -24,8 +23,7 @@ void DelayEffect::Trigger(TableElementData* tableElementData)
    {
       if (m_delayMs > 0)
       {
-         m_delayTableElementData = *tableElementData;
-         m_table->GetPinball()->GetAlarms()->RegisterAlarm(m_delayMs, m_afterDelayCallback, true);
+         m_table->GetPinball()->GetAlarms()->RegisterAlarm(m_delayMs, m_afterDelayCallback, *tableElementData, true);
       }
       else
       {
@@ -34,7 +32,7 @@ void DelayEffect::Trigger(TableElementData* tableElementData)
    }
 }
 
-void DelayEffect::AfterDelay() { TriggerTargetEffect(&m_delayTableElementData); }
+void DelayEffect::AfterDelay(TableElementData* data) { TriggerTargetEffect(data); }
 
 void DelayEffect::Init(Table* table) { EffectEffectBase::Init(table); }
 

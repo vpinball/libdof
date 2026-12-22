@@ -26,11 +26,10 @@ protected:
    virtual void DeserializeFromXml(const tinyxml2::XMLElement* element) override;
 
 private:
-   void AfterDelay();
+   void AfterDelay(TableElementData* data);
 
    int m_delayMs;
    Action m_afterDelayCallback;
-   TableElementData m_delayTableElementData;
 };
 
 }
