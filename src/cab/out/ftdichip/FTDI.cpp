@@ -219,8 +219,9 @@ FTDI::FT_STATUS FTDI::ConvertLibftdiError(int error)
 }
 
 #ifdef _WIN32
-// Chips from both drivers, or false when D2XX has none and libftdi alone should answer. The chips libftdi can read come
-// first, so they keep the numbers they have without D2XX. A chip bound to FTDI's driver has no serial number in libftdi.
+// Chips from both drivers, or false when D2XX has none and libftdi alone should answer. Boards are numbered by
+// their position, so libftdi's order is kept. A chip bound to FTDI's driver has no serial number in libftdi: the chips
+// D2XX found take those places, and any left over go last.
 bool FTDI::ListWindowsDevices(std::vector<FT_DEVICE_INFO_NODE>& devices)
 {
    std::vector<FT_DEVICE_INFO_NODE> d2xxDevices;
@@ -228,25 +229,37 @@ bool FTDI::ListWindowsDevices(std::vector<FT_DEVICE_INFO_NODE>& devices)
    if (!ListD2XXDevices(d2xxDevices) || d2xxDevices.empty())
       return false;
 
-   struct ftdi_device_list* devlist = nullptr;
-   if (m_ftdiContext && ftdi_usb_find_all(m_ftdiContext, &devlist, 0x0403, 0x6001) > 0)
+   if (m_ftdiContext)
    {
-      for (struct ftdi_device_list* curdev = devlist; curdev; curdev = curdev->next)
+      struct ftdi_device_list* devlist = nullptr;
+      const int result = ftdi_usb_find_all(m_ftdiContext, &devlist, 0x0403, 0x6001);
+      if (result < 0)
+         Log::Warning(StringExtensions::Build("FTDI device scan through libftdi failed: {0}", ftdi_get_error_string(m_ftdiContext)));
+      for (struct ftdi_device_list* curdev = result > 0 ? devlist : nullptr; curdev; curdev = curdev->next)
       {
          FT_DEVICE_INFO_NODE info;
          ReadLibftdiInfo(curdev->dev, info);
-         if (!info.SerialNumber.empty())
-            devices.push_back(info);
+         devices.push_back(info);
       }
+      if (devlist)
+         ftdi_list_free(&devlist);
    }
-   if (devlist)
-      ftdi_list_free(&devlist);
 
    for (const FT_DEVICE_INFO_NODE& info : d2xxDevices)
    {
-      if (std::none_of(devices.begin(), devices.end(), [&info](const FT_DEVICE_INFO_NODE& other) { return other.SerialNumber == info.SerialNumber; }))
+      const auto findSerial = [&devices](const std::string& serial)
+      { return std::find_if(devices.begin(), devices.end(), [&serial](const FT_DEVICE_INFO_NODE& device) { return device.SerialNumber == serial; }); };
+      if (findSerial(info.SerialNumber) != devices.end())
+         continue;
+      if (const auto blank = findSerial(""); blank != devices.end())
+         *blank = info;
+      else
          devices.push_back(info);
    }
+
+   // Unfilled places are kept only where a board follows them
+   while (!devices.empty() && devices.back().SerialNumber.empty())
+      devices.pop_back();
    return true;
 }
 #endif

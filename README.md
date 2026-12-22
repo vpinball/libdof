@@ -49,7 +49,7 @@ You can keep FTDI's Windows driver (FTDIBUS) for both versions of VPX. libdof lo
 
 To check the connection, close other programs that might have the board open, start a table with DOF enabled and look for `Opened FTDI device <serial> through the D2XX driver` followed by `Connection to FTDI chip <serial> established.` Check that the serial matches your board. If the connection succeeds but the shaker stays silent, check the table's DOF mapping and the relay output assigned to the shaker.
 
-If D2XX is unavailable, finds no matching board with a serial number or cannot open the requested device, libdof tries libftdi. Auto-configuration lists boards from both drivers, with the WinUSB or libusbK ones first. Any chip with USB ID `0403:6001` counts as a board, including FT232R USB serial adapters. If you have one of those plugged in, check which board is which in the log.
+If D2XX is unavailable, finds no matching board with a serial number or cannot open the requested device, libdof tries libftdi. Auto-configuration lists boards from both drivers, and boards that already work through libftdi keep their numbers. Any chip with USB ID `0403:6001` counts as a board, so an FT232R USB serial adapter on FTDI's driver is opened and switched to bit-bang mode too. Unplug it or turn off auto-configuration if another program needs it.
 
 ### **PinOne Ultra (USB HID)**
 
