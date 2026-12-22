@@ -25,7 +25,7 @@ This library is currently used by [Visual Pinball Standalone](https://github.com
 - **[PacLED64](https://www.ultimarc.com/output/led-and-output-controllers/pacled64/)** - Ultimarc's 64-output LED controller with PWM support
 - **[LedWiz](https://groovygamegear.com/webstore/index.php?main_page=product_info&products_id=239)** - LED-Wiz's 32-port USB compatible lighting and output controller
 - **[PinOne](https://www.clevelandsoftwaredesign.com/pinball-parts/pinone)** - Cleveland Software Design controller with 63 outputs, including the [PinOne Ultra](#pinone-ultra-usb-hid) over USB HID
-- **[FTDI Controllers](https://directoutput.github.io/DirectOutput/hardware.html#hardware_FT245bitbang)** - FT245R bitbang controllers  
+- **[FTDI Controllers](https://directoutput.github.io/DirectOutput/hardware.html#hardware_FT245bitbang)** - FT245R bitbang controllers, including [Windows relay boards using FTDI's driver](#ft245r-relay-boards-on-windows)
 
 ### **Implemented & Ready To Test**
 - **DudesCab** - RP2040-based controller with 128 PWM outputs
@@ -40,6 +40,16 @@ This library is currently used by [Visual Pinball Standalone](https://github.com
 - **Philips Hue** - *Smart lighting integration*
 
 `libdof` is actively used by [Visual Pinball Standalone](https://github.com/vpinball/vpinball/tree/standalone) and continues expanding controller support. 
+
+### FT245R relay boards on Windows
+
+If your shaker or contactors work in VPX 10.8 through DirectOutput but stay silent in VPX 10.9, check the FTDI entries in the log. A blank serial number or `usb_open() failed` can mean that libftdi cannot open the board through the installed Windows driver.
+
+You can keep FTDI's Windows driver (FTDIBUS) for both versions of VPX. libdof loads `ftd2xx.dll` from the Windows system directory at runtime. No D2XX SDK or DLL beside VPX is required. If you already use WinUSB with libftdi, you can keep that setup too.
+
+To check the connection, close other programs that might have the board open, start a table with DOF enabled and look for `Opened FTDI device <serial> through the D2XX driver` followed by `Connection to FTDI chip <serial> established.` Check that the serial matches your board. If the connection succeeds but the shaker stays silent, check the table's DOF mapping and the relay output assigned to the shaker.
+
+If D2XX is unavailable, finds no matching board with a serial number or cannot open the requested device, libdof tries libftdi. On cabinets with multiple boards, auto-configuration uses the D2XX list when it finds a match. It does not combine that list with boards using WinUSB or libusbK.
 
 ### **PinOne Ultra (USB HID)**
 
@@ -136,7 +146,7 @@ catch (const std::exception& e)
 
 With strict setup on, `Init` throws, with the cause in the message, when:
 
-- the global config (`directoutputconfig/GlobalConfig_B2SServer.xml` under the base path) is missing or cannot be loaded
+- the global config (`GlobalConfig_B2SServer.xml` in the base path's `directoutputconfig` or `Config` folder, or in the base path itself) is missing or cannot be loaded
 - the cabinet config that the global config names does not exist or cannot be parsed
 - an output controller of a known type in the cabinet config cannot be read from its XML
 
