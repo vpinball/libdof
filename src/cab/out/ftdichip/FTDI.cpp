@@ -44,6 +44,8 @@ namespace
 
    constexpr ULONG D2XX_FT245R_ID = (0x0403UL << 16) | 0x6001UL; // VID << 16 | PID, as reported by D2XX
 
+   constexpr ULONG D2XX_TIMEOUT_MS = 5000; // same as libftdi's default; D2XX itself would wait forever
+
    // FT_CreateDeviceInfoList builds a process wide list that FT_GetDeviceInfoList copies whole: scans must not overlap
    std::mutex s_d2xxListMutex;
 
@@ -56,6 +58,7 @@ namespace
       FT_STATUS_D2XX(WINAPI* Close)(FT_HANDLE_D2XX) = nullptr;
       FT_STATUS_D2XX(WINAPI* Read)(FT_HANDLE_D2XX, LPVOID, DWORD, LPDWORD) = nullptr;
       FT_STATUS_D2XX(WINAPI* Write)(FT_HANDLE_D2XX, LPVOID, DWORD, LPDWORD) = nullptr;
+      FT_STATUS_D2XX(WINAPI* GetQueueStatus)(FT_HANDLE_D2XX, LPDWORD) = nullptr;
       FT_STATUS_D2XX(WINAPI* SetBitMode)(FT_HANDLE_D2XX, UCHAR, UCHAR) = nullptr;
       FT_STATUS_D2XX(WINAPI* GetBitMode)(FT_HANDLE_D2XX, PUCHAR) = nullptr;
       FT_STATUS_D2XX(WINAPI* SetBaudRate)(FT_HANDLE_D2XX, ULONG) = nullptr;
@@ -87,7 +90,7 @@ namespace
          }
          d.loaded = LoadProc(module, "FT_CreateDeviceInfoList", d.CreateDeviceInfoList) && LoadProc(module, "FT_GetDeviceInfoList", d.GetDeviceInfoList)
             && LoadProc(module, "FT_OpenEx", d.OpenEx) && LoadProc(module, "FT_Close", d.Close) && LoadProc(module, "FT_Read", d.Read)
-            && LoadProc(module, "FT_Write", d.Write) && LoadProc(module, "FT_SetBitMode", d.SetBitMode) && LoadProc(module, "FT_GetBitMode", d.GetBitMode)
+            && LoadProc(module, "FT_Write", d.Write) && LoadProc(module, "FT_GetQueueStatus", d.GetQueueStatus) && LoadProc(module, "FT_SetBitMode", d.SetBitMode) && LoadProc(module, "FT_GetBitMode", d.GetBitMode)
             && LoadProc(module, "FT_SetBaudRate", d.SetBaudRate) && LoadProc(module, "FT_SetTimeouts", d.SetTimeouts)
             && LoadProc(module, "FT_SetLatencyTimer", d.SetLatencyTimer) && LoadProc(module, "FT_GetLatencyTimer", d.GetLatencyTimer)
             && LoadProc(module, "FT_Purge", d.Purge);
@@ -142,6 +145,26 @@ namespace
          devices.push_back(info);
       }
       return true;
+   }
+
+   // In synchronous bit-bang mode the chip sends a byte back for every byte written, and stops switching its outputs
+   // once those are left unread and the buffers are full. The libftdi path has a reader thread for this; here the bytes
+   // already received are dropped before each write, which never waits.
+   FT_STATUS_D2XX DropReceived(FT_HANDLE_D2XX handle)
+   {
+      const D2XX& d2xx = GetD2XX();
+      DWORD pending = 0;
+      FT_STATUS_D2XX status = d2xx.GetQueueStatus(handle, &pending);
+      uint8_t buffer[512];
+      while (status == 0 && pending > 0)
+      {
+         DWORD read = 0;
+         status = d2xx.Read(handle, buffer, (std::min)(pending, static_cast<DWORD>(sizeof(buffer))), &read);
+         if (read == 0)
+            break;
+         pending -= (std::min)(pending, read);
+      }
+      return status;
    }
 
    // D2XX status codes use the same values as FTDI::FT_STATUS
@@ -295,6 +318,8 @@ FTDI::FT_STATUS FTDI::OpenEx(const std::string& identifier, FT_OPEN_BY dwFlags)
       const FT_STATUS_D2XX status = d2xx.OpenEx(const_cast<char*>(identifier.c_str()), static_cast<DWORD>(dwFlags), &handle);
       if (status == 0 && handle != nullptr)
       {
+         if (d2xx.SetTimeouts(handle, D2XX_TIMEOUT_MS, D2XX_TIMEOUT_MS) != 0)
+            Log::Warning(StringExtensions::Build("Could not set the timeouts of FTDI device {0}", identifier));
          m_d2xxHandle = handle;
          m_isOpen = true;
          Log::Write(StringExtensions::Build("Opened FTDI device {0} through the D2XX driver", identifier));
@@ -356,8 +381,13 @@ FTDI::FT_STATUS FTDI::Read(uint8_t* ftBuffer, uint32_t dwBytesToRead, uint32_t& 
    {
       if (!ftBuffer)
          return FT_INVALID_PARAMETER;
+      // Like the libftdi path, return what has been received without waiting for more
+      DWORD pending = 0;
       DWORD read = 0;
-      const FT_STATUS_D2XX status = GetD2XX().Read(m_d2xxHandle, ftBuffer, dwBytesToRead, &read);
+      FT_STATUS_D2XX status = GetD2XX().GetQueueStatus(m_d2xxHandle, &pending);
+      const DWORD count = (std::min)(static_cast<DWORD>(dwBytesToRead), pending);
+      if (status == 0 && count > 0)
+         status = GetD2XX().Read(m_d2xxHandle, ftBuffer, count, &read);
       dwBytesReturned = status == 0 ? static_cast<uint32_t>(read) : 0;
       return FromD2XX(status);
    }
@@ -385,6 +415,11 @@ FTDI::FT_STATUS FTDI::Write(const uint8_t* ftBuffer, uint32_t dwBytesToWrite, ui
       if (!ftBuffer)
          return FT_INVALID_PARAMETER;
       DWORD written = 0;
+      if (const FT_STATUS_D2XX dropped = DropReceived(m_d2xxHandle); dropped != 0)
+      {
+         dwBytesWritten = 0;
+         return FromD2XX(dropped);
+      }
       const FT_STATUS_D2XX status = GetD2XX().Write(m_d2xxHandle, const_cast<uint8_t*>(ftBuffer), dwBytesToWrite, &written);
       dwBytesWritten = status == 0 ? static_cast<uint32_t>(written) : 0;
       return FromD2XX(status);
