@@ -44,6 +44,7 @@ namespace
 
    constexpr ULONG D2XX_FT245R_ID = (0x0403UL << 16) | 0x6001UL; // VID << 16 | PID, as reported by D2XX
 
+   constexpr ULONG D2XX_FLAG_OPENED = 1;
    constexpr ULONG D2XX_TIMEOUT_MS = 5000; // same as libftdi's default; D2XX itself would wait forever
 
    // FT_CreateDeviceInfoList builds a process wide list that FT_GetDeviceInfoList copies whole: scans must not overlap
@@ -108,8 +109,6 @@ namespace
 
    // FT245R chips seen by the D2XX driver. A chip reported without serial number (D2XX blanks it while the chip is
    // open) is skipped, as it can not be opened by serial. Returns false when the driver is not available.
-   // When the driver lists chips, libftdi is not asked: a setup mixing FTDI's driver and a libusb driver (WinUSB,
-   // libusbK) for different chips only gets the chips on FTDI's driver.
    bool ListD2XXDevices(std::vector<FTDI::FT_DEVICE_INFO_NODE>& devices)
    {
       devices.clear();
@@ -127,7 +126,11 @@ namespace
       {
          const FT_DEVICE_LIST_INFO_NODE_D2XX& node = nodes[i];
          if (node.ID != D2XX_FT245R_ID)
+         {
+            if (node.ID == 0 && (node.Flags & D2XX_FLAG_OPENED) != 0)
+               Log::Warning("FTDI D2XX: skipping an FTDI chip in use by another program");
             continue;
+         }
          const std::string serial(node.SerialNumber, strnlen(node.SerialNumber, sizeof(node.SerialNumber)));
          if (serial.empty())
          {
@@ -215,12 +218,62 @@ FTDI::FT_STATUS FTDI::ConvertLibftdiError(int error)
    }
 }
 
+#ifdef _WIN32
+// Chips from both drivers, or false when D2XX has none and libftdi alone should answer. The chips libftdi can read come
+// first, so they keep the numbers they have without D2XX. A chip bound to FTDI's driver has no serial number in libftdi.
+bool FTDI::ListWindowsDevices(std::vector<FT_DEVICE_INFO_NODE>& devices)
+{
+   std::vector<FT_DEVICE_INFO_NODE> d2xxDevices;
+   devices.clear();
+   if (!ListD2XXDevices(d2xxDevices) || d2xxDevices.empty())
+      return false;
+
+   struct ftdi_device_list* devlist = nullptr;
+   if (m_ftdiContext && ftdi_usb_find_all(m_ftdiContext, &devlist, 0x0403, 0x6001) > 0)
+   {
+      for (struct ftdi_device_list* curdev = devlist; curdev; curdev = curdev->next)
+      {
+         FT_DEVICE_INFO_NODE info;
+         ReadLibftdiInfo(curdev->dev, info);
+         if (!info.SerialNumber.empty())
+            devices.push_back(info);
+      }
+   }
+   if (devlist)
+      ftdi_list_free(&devlist);
+
+   for (const FT_DEVICE_INFO_NODE& info : d2xxDevices)
+   {
+      if (std::none_of(devices.begin(), devices.end(), [&info](const FT_DEVICE_INFO_NODE& other) { return other.SerialNumber == info.SerialNumber; }))
+         devices.push_back(info);
+   }
+   return true;
+}
+#endif
+
+void FTDI::ReadLibftdiInfo(struct libusb_device* device, FT_DEVICE_INFO_NODE& info)
+{
+   char manufacturer[256] = { 0 };
+   char description[256] = { 0 };
+   char serial[256] = { 0 };
+
+   ftdi_usb_get_strings(m_ftdiContext, device, manufacturer, 256, description, 256, serial, 256);
+
+   info.SerialNumber = serial;
+   info.Description = description;
+   info.Type = FT_DEVICE_232R;
+   info.ID = 0x0403 | (0x6001 << 16);
+   info.LocId = 0;
+   info.Flags = 0;
+   info.ftHandle = nullptr;
+}
+
 FTDI::FT_STATUS FTDI::GetNumberOfDevices(uint32_t& devcount)
 {
 #ifdef _WIN32
    {
       std::vector<FT_DEVICE_INFO_NODE> devices;
-      if (ListD2XXDevices(devices) && !devices.empty())
+      if (ListWindowsDevices(devices))
       {
          devcount = static_cast<uint32_t>(devices.size());
          return FT_OK;
@@ -255,7 +308,7 @@ FTDI::FT_STATUS FTDI::GetDeviceInfoList(FT_DEVICE_INFO_NODE* devinfo, uint32_t& 
 #ifdef _WIN32
    {
       std::vector<FT_DEVICE_INFO_NODE> devices;
-      if (ListD2XXDevices(devices) && !devices.empty())
+      if (ListWindowsDevices(devices))
       {
          numdevs = (std::min)(static_cast<uint32_t>(devices.size()), capacity);
          for (uint32_t i = 0; i < numdevs; ++i)
@@ -281,21 +334,7 @@ FTDI::FT_STATUS FTDI::GetDeviceInfoList(FT_DEVICE_INFO_NODE* devinfo, uint32_t& 
 
    struct ftdi_device_list* curdev = devlist;
    for (uint32_t i = 0; i < numdevs && curdev; ++i, curdev = curdev->next)
-   {
-      char manufacturer[256] = { 0 };
-      char description[256] = { 0 };
-      char serial[256] = { 0 };
-
-      ftdi_usb_get_strings(m_ftdiContext, curdev->dev, manufacturer, 256, description, 256, serial, 256);
-
-      devinfo[i].SerialNumber = serial;
-      devinfo[i].Description = description;
-      devinfo[i].Type = FT_DEVICE_232R;
-      devinfo[i].ID = 0x0403 | (0x6001 << 16);
-      devinfo[i].LocId = 0;
-      devinfo[i].Flags = 0;
-      devinfo[i].ftHandle = nullptr;
-   }
+      ReadLibftdiInfo(curdev->dev, devinfo[i]);
 
    ftdi_list_free(&devlist);
    return FT_OK;

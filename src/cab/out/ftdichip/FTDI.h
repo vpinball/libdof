@@ -7,6 +7,7 @@
 #include <thread>
 #include <atomic>
 #include <deque>
+#include <vector>
 #include <libftdi1/ftdi.h>
 
 namespace DOF
@@ -107,6 +108,10 @@ private:
    void* m_d2xxHandle;
 
    FT_STATUS ConvertLibftdiError(int error);
+   void ReadLibftdiInfo(struct libusb_device* device, FT_DEVICE_INFO_NODE& info);
+#ifdef _WIN32
+   bool ListWindowsDevices(std::vector<FT_DEVICE_INFO_NODE>& devices);
+#endif
    void StartReader();
    void StopReader();
    void ReaderThreadDoIt();
