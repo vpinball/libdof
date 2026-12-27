@@ -89,6 +89,8 @@ void PinscapePicoAutoConfigurator::AutoConfig(Cabinet* cabinet)
                   Log::Write(StringExtensions::Build("Added LedWizEquivalent #{0} with name {1} for Pinscape Pico #{2}, {3} output ports", std::to_string(lwe->GetLedWizNumber()),
                      lwe->GetName(), std::to_string(p->GetNumber()), std::to_string(p->GetNumberOfOutputs())));
                }
+
+               p->InitMXDevice(cabinet, lwe);
             }
          }
       }

@@ -248,6 +248,7 @@ if(PLATFORM STREQUAL "win" OR PLATFORM STREQUAL "win-mingw" OR PLATFORM STREQUAL
       src/cab/out/adressableledstrip/TeensyStripController.cpp
       src/cab/out/adressableledstrip/WemosD1StripController.cpp
       src/cab/out/adressableledstrip/WS2811StripController.cpp
+      src/cab/out/adressableledstrip/PinscapePicoMX.cpp
       src/cab/out/adressableledstrip/UMXDevice.cpp
       src/cab/out/adressableledstrip/UMXController.cpp
       src/cab/out/adressableledstrip/UMXControllerAutoConfigurator.cpp

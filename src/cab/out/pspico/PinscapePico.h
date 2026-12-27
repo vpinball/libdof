@@ -4,9 +4,14 @@
 
 #include "../OutputControllerFlexCompleteBase.h"
 #include "DOF/DOF.h"
+#include <functional>
+#include <mutex>
 
 namespace DOF
 {
+
+class LedWizEquivalent;
+class PinscapePicoMX;
 
 class PinscapePico : public OutputControllerFlexCompleteBase
 {
@@ -27,6 +32,7 @@ public:
    int GetMinCommandIntervalMs() const { return m_minCommandIntervalMs; }
    void SetMinCommandIntervalMs(int value);
    void Init(Cabinet* cabinet) override;
+   void InitMXDevice(Cabinet* cabinet, LedWizEquivalent* lweMain);
    void Finish() override;
    virtual bool VerifySettings() override;
    virtual void ConnectToController() override;
@@ -34,6 +40,7 @@ public:
    virtual void UpdateOutputs(const std::vector<uint8_t>& outputValues) override;
 
 protected:
+   PinscapePicoMX* m_mxHelper;
    virtual int GetNumberOfConfiguredOutputs() override;
 
 public:
@@ -56,6 +63,8 @@ public:
       int NumOutputs() const { return m_numOutputs; }
       const std::string& GetPath() const { return m_path; }
       const std::string& GetName() const { return m_name; }
+      const std::string& GetUnitName() const { return m_unitName; }
+      uint8_t GetMxUnitNum() const { return m_mxUnitNum; }
       uint16_t GetVendorID() const { return m_vendorID; }
       uint16_t GetProductID() const { return m_productID; }
       int16_t GetProductVersion() const { return m_productVersion; }
@@ -68,9 +77,14 @@ public:
       bool Open();
       uint8_t* ReadUSB(uint32_t timeoutMs);
       void Close();
-      bool AllOff();
+      bool AllOff(bool mx);
       bool WriteUSB(const std::string& desc, uint8_t* buf, uint32_t timeoutMs);
       bool DeviceRequest(const std::string& desc, uint8_t commandId);
+      bool DeviceRequest(const std::string& desc, uint8_t commandId, const std::vector<uint8_t>& data);
+      bool DeviceQuery(const std::string& desc, uint8_t commandId, const std::vector<uint8_t>& requestData, std::vector<uint8_t>& replyData, int maxWaitMs);
+      bool DeviceQuery(const std::string& desc, uint8_t commandId, const std::vector<uint8_t>& requestData, std::vector<uint8_t>& replyData,
+         const std::function<bool(const std::vector<uint8_t>&)>& matchReply, int maxWaitMs);
+      uint16_t ParseReportU16(uint8_t* buf, int index);
 
    private:
       hid_device* m_fp;
@@ -86,11 +100,16 @@ public:
       uint8_t m_outputReportLength;
       uint16_t m_unitNo;
       std::string m_unitName;
+      uint8_t m_mxUnitNum;
       std::string m_hardwareID;
       int m_plungerType;
+      int m_ledWizUnitMask;
+      int m_nudgeRange;
       int m_numOutputs;
+      std::string m_firmwareVersion;
+      int m_firmwareVersionInt;
+      std::mutex m_writeMutex;
 
-      uint16_t ParseReportU16(uint8_t* buf, int index);
       void SendWallClockTime();
    };
 
