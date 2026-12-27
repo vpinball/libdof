@@ -208,7 +208,7 @@ void TableConfigSetting::ParseSettingData(const std::string& settingData)
                   for (size_t j = 1; j < e.length(); j++)
                   {
                      char c = e[j];
-                     if (!std::isalnum(c) && c != '_')
+                     if (!std::isalnum(c) && c != '_' && c != '-' && c != ' ')
                      {
                         validNamed = false;
                         break;
@@ -216,6 +216,7 @@ void TableConfigSetting::ParseSettingData(const std::string& settingData)
                   }
                   if (!validNamed)
                   {
+                     Log::Error(StringExtensions::Build("Trigger parse failed: {0}", e));
                      parseOK = false;
                      break;
                   }
@@ -246,7 +247,7 @@ void TableConfigSetting::ParseSettingData(const std::string& settingData)
                   }
                   else
                   {
-                     Log::Write(StringExtensions::Build("Failed: {0}", e));
+                     Log::Error(StringExtensions::Build("Trigger parse failed: {0}", e));
                      parseOK = false;
                      break;
                   }
@@ -254,6 +255,7 @@ void TableConfigSetting::ParseSettingData(const std::string& settingData)
             }
             else
             {
+               Log::Error("Trigger parse failed: empty \"|\" element");
                parseOK = false;
                break;
             }
@@ -558,9 +560,32 @@ void TableConfigSetting::ParseSettingData(const std::string& settingData)
          }
          integerCnt++;
       }
-      else if (part[0] == '#' && (part.length() == 7 || part.length() == 9) && std::regex_match(part, std::regex("^#[0-9A-Fa-f]{6,8}$")))
+      else if (part[0] == '#')
       {
          m_colorName = StringExtensions::ToUpper(part);
+         if (!std::regex_match(m_colorName, std::regex("^#[0-9A-Fa-f]{6,8}$")))
+         {
+            if (std::regex_match(m_colorName, std::regex("^#[0-9A-Fa-f]{1,5}$")))
+            {
+               m_colorName += std::string(7 - m_colorName.length(), '0');
+               Log::Warning(StringExtensions::Build("Invalid '#' HTML-style color code \"{0}\", #rrggbb or #rrggbbaa required; expanded to \"{1}\"", part, m_colorName));
+            }
+            else if (std::regex_match(m_colorName, std::regex("^#[0-9A-Fa-f]{7}$")))
+            {
+               m_colorName += "0";
+               Log::Warning(StringExtensions::Build("Invalid '#' HTML-style color code \"{0}\", #rrggbb or #rrggbbaa required; expanded to \"{1}\"", part, m_colorName));
+            }
+            else if (std::regex_match(m_colorName, std::regex("^#[0-9A-Fa-f]{9,}$")))
+            {
+               m_colorName = m_colorName.substr(0, 8);
+               Log::Warning(StringExtensions::Build("Invalid '#' HTML-style color code \"{0}\", #rrggbb or #rrggbbaa required; truncated to \"{1}\"", part, m_colorName));
+            }
+            else
+            {
+               Log::Warning(StringExtensions::Build("Invalid '#' HTML-style color code \"{0}\", #rrggbb or #rrggbbaa required", m_colorName));
+               throw std::runtime_error(StringExtensions::Build("Invalid '#' HTML-style color code \"{0}\", #rrggbb or #rrggbbaa required", m_colorName));
+            }
+         }
       }
       else if (part.length() > 2 && std::regex_match(part, std::regex("^[A-Za-z_]+$")))
       {
@@ -568,8 +593,10 @@ void TableConfigSetting::ParseSettingData(const std::string& settingData)
       }
       else
       {
-         Log::Warning(StringExtensions::Build("Cant parse the part {0} of the ledcontrol table config setting {1}", part, settingData));
-         throw std::runtime_error(StringExtensions::Build("Cant parse the part {0} of the ledcontrol table config setting {1}", part, settingData));
+         Log::Warning(StringExtensions::Build(
+            "Cant parse part {0}/{1} of \"{2}\" of the ledcontrol table config setting {3}", std::to_string(partNr), std::to_string(parts.size()), part, settingData));
+         throw std::runtime_error(StringExtensions::Build(
+            "Cant parse part {0}/{1} of the ledcontrol table config setting {2}", std::to_string(partNr), std::to_string(parts.size()), part, settingData));
       }
 
       partNr++;

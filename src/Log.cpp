@@ -38,7 +38,7 @@ void Log::SetInstrumentations(const std::string& instrumentations)
          item.erase(0, item.find_first_not_of(" \t"));
          item.erase(item.find_last_not_of(" \t") + 1);
          if (!item.empty())
-            m_activeInstrumentations.insert(item);
+            m_activeInstrumentations.insert(StringExtensions::ToUpper(item));
       }
    }
 }
@@ -255,29 +255,27 @@ void Log::Once(const std::string& key, const std::string& message)
    }
 }
 
-void Log::Instrumentation(const std::string& key, const std::string& message)
+bool Log::HasInstrumentations(const std::string& keys)
 {
-   bool writeMessage = m_activeInstrumentations.find("*") != m_activeInstrumentations.end();
-   if (!writeMessage)
+   if (m_activeInstrumentations.find("*") != m_activeInstrumentations.end())
+      return true;
+
+   std::stringstream ss(keys);
+   std::string keyItem;
+   while (std::getline(ss, keyItem, ','))
    {
-      std::stringstream ss(key);
-      std::string keyItem;
-      bool allKeysFound = true;
-
-      while (std::getline(ss, keyItem, ',') && allKeysFound)
-      {
-         keyItem.erase(0, keyItem.find_first_not_of(" \t"));
-         keyItem.erase(keyItem.find_last_not_of(" \t") + 1);
-         if (m_activeInstrumentations.find(keyItem) == m_activeInstrumentations.end())
-            allKeysFound = false;
-      }
-      writeMessage = allKeysFound;
+      if (m_activeInstrumentations.find(StringExtensions::ToUpper(keyItem)) == m_activeInstrumentations.end())
+         return false;
    }
+   return true;
+}
 
-   if (writeMessage)
+void Log::Instrumentation(const std::string& keys, const std::string& message)
+{
+   if (HasInstrumentations(keys))
    {
       ::DOF::Log(DOF_LogLevel_DEBUG, "%s", message.c_str());
-      WriteToFile(StringExtensions::Build("Debug [{0}]: {1}", key, message));
+      WriteToFile(StringExtensions::Build("Debug [{0}]: {1}", keys, message));
    }
 }
 

@@ -225,6 +225,16 @@ void DudesCab::DisconnectFromController()
 {
    if (m_inUseState == InUseState::Running && m_dev)
    {
+      if (Log::HasInstrumentations("DudesCabLog"))
+      {
+         Log::Write("Clear the DudesCab forced LogLevel");
+         m_dev->SendCommand(Device::HIDCommonReportType::RT_FORCELOGLEVEL, { static_cast<uint8_t>(Device::DudesCabLogLevel::None) });
+      }
+      if (Log::HasInstrumentations("DudesCabProfile"))
+      {
+         Log::Write("Clear the DudesCab forced profiling");
+         m_dev->SendCommand(Device::HIDCommonReportType::RT_SETPROFILING, { 0 });
+      }
       m_disconnectTurnedOff = m_dev->AllOff();
       m_dev = nullptr;
       m_cacheInvalid = true;
@@ -460,6 +470,17 @@ DudesCab::Device::Device(RIDType rid, const std::string& path, const std::string
             if (info.size() >= 6)
                m_configVersion = info[5];
          }
+      }
+
+      if (Log::HasInstrumentations("DudesCabLog"))
+      {
+         Log::Write("Forcing DudesCab LogLevel to DEBUG due to Instrumentation activation");
+         SendCommand(HIDCommonReportType::RT_FORCELOGLEVEL, { static_cast<uint8_t>(DudesCabLogLevel::Debug) });
+      }
+      if (Log::HasInstrumentations("DudesCabProfile"))
+      {
+         Log::Write("Forcing DudesCab Profiling to true due to Instrumentation activation");
+         SendCommand(HIDCommonReportType::RT_SETPROFILING, { 1 });
       }
    }
    catch (...)

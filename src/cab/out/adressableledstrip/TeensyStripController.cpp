@@ -606,6 +606,7 @@ bool TeensyStripController::FromXml(const tinyxml2::XMLElement* element)
          }
          catch (...)
          {
+            Log::Warning(StringExtensions::Build("The value {0} is not valid for {1} of {2}.", elem->GetText(), name, GetName()));
             if (strict)
                loaded = false;
          }
@@ -650,7 +651,7 @@ bool TeensyStripController::FromXml(const tinyxml2::XMLElement* element)
             SetComPortParity(Parity::Mark);
          else if (parity == "space")
             SetComPortParity(Parity::Space);
-         else if (strict)
+         else
             throw std::invalid_argument(text);
       });
 
@@ -666,7 +667,7 @@ bool TeensyStripController::FromXml(const tinyxml2::XMLElement* element)
             SetComPortStopBits(StopBits::Two);
          else if (stopBits == "3" || stopBits == "onepointfive")
             SetComPortStopBits(StopBits::OnePointFive);
-         else if (strict)
+         else
             throw std::invalid_argument(text);
       });
 

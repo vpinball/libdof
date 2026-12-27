@@ -38,7 +38,7 @@ public:
    int GetFirstLedNumber() const { return m_firstLedNumber; }
    void SetFirstLedNumber(int value);
    const std::string& GetFadingCurveName() const { return m_fadingCurveName; }
-   void SetFadingCurveName(const std::string& name);
+   void SetFadingCurveName(const std::string& name) { m_fadingCurveName = name; }
    float GetBrightnessGammaCorrection() const { return m_brightnessGammaCorrection; }
    void SetBrightnessGammaCorrection(float value);
    int GetBrightness() const { return static_cast<int>((m_brightness * 100.0f) + 0.5f); }
@@ -72,7 +72,7 @@ private:
    RGBOrderEnum m_colorOrder;
    int m_firstLedNumber;
    std::string m_fadingCurveName;
-   Curve* m_fadingCurve;
+   Curve m_fadingCurve;
    float m_brightnessGammaCorrection;
    float m_brightness;
    std::string m_outputControllerName;

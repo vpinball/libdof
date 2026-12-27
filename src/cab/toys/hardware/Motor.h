@@ -28,6 +28,8 @@ public:
    int GetMaxPower() const { return m_maxPower; }
    void SetMaxPower(int value);
 
+   virtual bool FromXml(const tinyxml2::XMLElement* element) override;
+
 private:
    int m_maxRunTimeMs;
    int m_kickstartPower;

@@ -40,11 +40,13 @@ public:
    const std::string& GetFadingCurveName() const { return m_fadingCurveName; }
    void SetFadingCurveName(const std::string& name) { m_fadingCurveName = name; }
 
-   bool FromXml(const tinyxml2::XMLElement* element);
+   virtual bool FromXml(const tinyxml2::XMLElement* element);
 
 protected:
    int GetResultingValue();
    void InitFadingCurve(Cabinet* cabinet);
+
+   Curve m_fadingCurve;
 
 private:
    LayerDictionary<AnalogAlpha> m_layers;
@@ -53,7 +55,6 @@ private:
    IOutput* m_output;
    std::string m_outputName;
    std::string m_fadingCurveName;
-   Curve m_fadingCurve;
    Cabinet* m_cabinet;
 };
 

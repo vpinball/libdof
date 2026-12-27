@@ -181,6 +181,7 @@ bool WemosD1MPStripController::FromXml(const tinyxml2::XMLElement* element)
          }
          catch (...)
          {
+            Log::Warning(StringExtensions::Build("The value {0} is not valid for {1} of {2}.", elem->GetText(), name, GetName()));
             if (strict)
                loaded = false;
          }

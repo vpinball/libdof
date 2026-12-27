@@ -1,6 +1,18 @@
 #include "ToyList.h"
+#include "DOF/Config.h"
 #include "IToyUpdatable.h"
 #include "../Cabinet.h"
+#include "hardware/GearMotor.h"
+#include "hardware/Lamp.h"
+#include "hardware/LedStrip.h"
+#include "hardware/Motor.h"
+#include "hardware/RGBLed.h"
+#include "hardware/Shaker.h"
+#include "layer/AnalogAlphaToy.h"
+#include "layer/RGBAToy.h"
+#include "lwequivalent/LedWizEquivalent.h"
+#include "virtual/AnalogAlphaToyGroup.h"
+#include "virtual/RGBAToyGroup.h"
 #include "../../Log.h"
 #include "../../general/StringExtensions.h"
 
@@ -173,6 +185,56 @@ bool ToyList::Contains(const std::string& name) const { return FindByName(name) 
 
 void ToyList::WriteXml() { Log::Write("ToyList::WriteXml not yet implemented"); }
 
-void ToyList::ReadXml() { Log::Write("ToyList::ReadXml not yet implemented"); }
+bool ToyList::FromXml(const tinyxml2::XMLElement* element)
+{
+   if (!element)
+      return false;
+
+   for (const tinyxml2::XMLElement* toyElement = element->FirstChildElement(); toyElement; toyElement = toyElement->NextSiblingElement())
+   {
+      std::string typeName = toyElement->Name();
+      auto load = [&](auto* toy)
+      {
+         bool loaded = toy->FromXml(toyElement);
+         if (loaded && !Contains(toy->GetName()))
+            push_back(toy);
+         else
+            delete toy;
+         if (!loaded)
+         {
+            Log::Warning(StringExtensions::Build("Failed to load toy from XML: {0}", typeName));
+            if (Config::GetInstance()->IsStrictSetup())
+               throw std::runtime_error(StringExtensions::Build("the toy {0} could not be loaded", typeName));
+         }
+      };
+
+      if (typeName == "LedWizEquivalent")
+         load(new LedWizEquivalent());
+      else if (typeName == "AnalogAlphaToy")
+         load(new AnalogAlphaToy());
+      else if (typeName == "RGBAToy")
+         load(new RGBAToy());
+      else if (typeName == "LedStrip")
+         load(new LedStrip());
+      else if (typeName == "Lamp")
+         load(new Lamp());
+      else if (typeName == "RGBLed")
+         load(new RGBLed());
+      else if (typeName == "Motor")
+         load(new Motor());
+      else if (typeName == "GearMotor")
+         load(new GearMotor());
+      else if (typeName == "Shaker")
+         load(new Shaker());
+      else if (typeName == "AnalogAlphaToyGroup")
+         load(new AnalogAlphaToyGroup());
+      else if (typeName == "RGBAToyGroup")
+         load(new RGBAToyGroup());
+      else
+         Log::Warning(StringExtensions::Build("Toy type {0} not found during deserialization of cabinet data.", typeName));
+   }
+
+   return true;
+}
 
 }

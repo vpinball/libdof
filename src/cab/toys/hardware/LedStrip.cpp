@@ -1,4 +1,5 @@
 #include "LedStrip.h"
+#include "DOF/Config.h"
 #include "../../out/ISupportsSetValues.h"
 #include "../../out/IOutputController.h"
 #include "../../out/OutputControllerList.h"
@@ -16,8 +17,10 @@
 #include <tinyxml2/tinyxml2.h>
 #include <algorithm>
 #include <array>
+#include <climits>
 #include <cmath>
 #include <cstring>
+#include <stdexcept>
 #include <vector>
 
 namespace DOF
@@ -30,7 +33,6 @@ LedStrip::LedStrip()
    , m_colorOrder(RGBOrderEnum::RBG)
    , m_firstLedNumber(1)
    , m_fadingCurveName("Linear")
-   , m_fadingCurve(nullptr)
    , m_brightnessGammaCorrection(2.2f)
    , m_brightness(1.0f)
    , m_outputControllerName("")
@@ -40,14 +42,7 @@ LedStrip::LedStrip()
 {
 }
 
-LedStrip::~LedStrip()
-{
-   if (m_fadingCurve)
-   {
-      delete m_fadingCurve;
-      m_fadingCurve = nullptr;
-   }
-}
+LedStrip::~LedStrip() { }
 
 void LedStrip::SetWidth(int value)
 {
@@ -69,28 +64,7 @@ void LedStrip::SetHeight(int value)
    }
 }
 
-void LedStrip::SetFirstLedNumber(int value) { m_firstLedNumber = MathExtensions::Limit(value, 1, 10000); }
-
-void LedStrip::SetFadingCurveName(const std::string& name)
-{
-   m_fadingCurveName = name;
-
-   if (m_fadingCurve != nullptr)
-   {
-      if (name == "SwissLizardsLedCurve")
-      {
-         m_fadingCurve->SetCurve(Curve::CurveTypeEnum::SwissLizardsLedCurve);
-      }
-      else if (name == "InvertedLinear")
-      {
-         m_fadingCurve->SetCurve(Curve::CurveTypeEnum::InvertedLinear);
-      }
-      else
-      {
-         m_fadingCurve->SetCurve(Curve::CurveTypeEnum::Linear);
-      }
-   }
-}
+void LedStrip::SetFirstLedNumber(int value) { m_firstLedNumber = MathExtensions::Limit(value, 1, INT_MAX); }
 
 void LedStrip::SetBrightnessGammaCorrection(float value) { m_brightnessGammaCorrection = MathExtensions::Limit(value, 0.1f, 10.0f); }
 
@@ -98,40 +72,21 @@ void LedStrip::SetBrightness(int value) { m_brightness = MathExtensions::Limit(s
 
 void LedStrip::InitFadingCurve(Cabinet* cabinet)
 {
-   if (cabinet && cabinet->GetCurves() && cabinet->GetCurves()->Contains(m_fadingCurveName))
+   if (cabinet->GetCurves()->Contains(m_fadingCurveName))
+      m_fadingCurve = *cabinet->GetCurves()->GetByName(m_fadingCurveName);
+   else if (!StringExtensions::IsNullOrWhiteSpace(m_fadingCurveName))
    {
-      m_fadingCurve = cabinet->GetCurves()->GetByName(m_fadingCurveName);
-   }
-   else if (!m_fadingCurveName.empty() && m_fadingCurveName != "Linear")
-   {
-      if (m_fadingCurveName == "SwissLizardsLedCurve")
-      {
-         m_fadingCurve = new Curve(Curve::CurveTypeEnum::SwissLizardsLedCurve);
-      }
-      else if (m_fadingCurveName == "InvertedLinear")
-      {
-         m_fadingCurve = new Curve(Curve::CurveTypeEnum::InvertedLinear);
-      }
+      if (Curve::CurveTypeEnumToString(Curve::StringToCurveTypeEnum(m_fadingCurveName)) == m_fadingCurveName)
+         m_fadingCurve = Curve(Curve::StringToCurveTypeEnum(m_fadingCurveName));
       else
       {
-         if (cabinet && cabinet->GetCurves())
-         {
-            m_fadingCurve = new Curve(Curve::CurveTypeEnum::Linear);
-            m_fadingCurve->SetName(m_fadingCurveName);
-            cabinet->GetCurves()->Add(m_fadingCurveName, m_fadingCurve);
-            m_fadingCurve = cabinet->GetCurves()->GetByName(m_fadingCurveName);
-         }
-         else
-         {
-            m_fadingCurve = new Curve(Curve::CurveTypeEnum::Linear);
-            m_fadingCurve->SetName(m_fadingCurveName);
-         }
+         m_fadingCurve = Curve(Curve::CurveTypeEnum::Linear);
+         m_fadingCurve.SetName(m_fadingCurveName);
+         cabinet->GetCurves()->Add(m_fadingCurveName, new Curve(m_fadingCurve));
       }
    }
    else
-   {
-      m_fadingCurve = new Curve(Curve::CurveTypeEnum::Linear);
-   }
+      m_fadingCurve = Curve(Curve::CurveTypeEnum::Linear);
 }
 
 void LedStrip::Init(Cabinet* cabinet)
@@ -169,15 +124,6 @@ void LedStrip::Finish()
 {
    Reset();
    m_outputController = nullptr;
-   if (m_fadingCurve && m_cabinet && m_cabinet->GetCurves() && m_cabinet->GetCurves()->Contains(m_fadingCurveName))
-   {
-      m_fadingCurve = nullptr;
-   }
-   else if (m_fadingCurve)
-   {
-      delete m_fadingCurve;
-      m_fadingCurve = nullptr;
-   }
 }
 
 void LedStrip::UpdateToy() { UpdateOutputs(); }
@@ -235,7 +181,7 @@ Curve LedStrip::GetFadingTableFromPercent(int outputPercent) const
 {
    if (outputPercent == 100)
    {
-      return *m_fadingCurve;
+      return m_fadingCurve;
    }
    else if (outputPercent >= 89)
    {
@@ -308,7 +254,7 @@ void LedStrip::SetOutputData()
          }
       }
 
-      const uint8_t* fadingTable = m_fadingCurve->GetData();
+      const uint8_t* fadingTable = m_fadingCurve.GetData();
 
       Output newOutput;
       std::vector<LedWizEquivalent*> lweList;
@@ -499,6 +445,8 @@ bool LedStrip::FromXml(const tinyxml2::XMLElement* element)
    if (!element)
       return false;
 
+   bool strict = Config::GetInstance()->IsStrictSetup();
+   bool loaded = true;
    auto loadElement = [&](const char* name, auto setter)
    {
       const tinyxml2::XMLElement* elem = element->FirstChildElement(name);
@@ -510,23 +458,40 @@ bool LedStrip::FromXml(const tinyxml2::XMLElement* element)
          }
          catch (...)
          {
-            return false;
+            Log::Warning(StringExtensions::Build("The value {0} is not valid for {1} of {2}.", elem->GetText(), name, GetName()));
+            if (strict)
+               loaded = false;
          }
       }
-      return true;
+   };
+   auto toInt = [strict](const char* text)
+   {
+      size_t end = 0;
+      int value = std::stoi(text, &end);
+      if (strict && !StringExtensions::IsNullOrWhiteSpace(text + end))
+         throw std::invalid_argument(text);
+      return value;
+   };
+   auto toFloat = [strict](const char* text)
+   {
+      size_t end = 0;
+      float value = std::stof(text, &end);
+      if (strict && !StringExtensions::IsNullOrWhiteSpace(text + end))
+         throw std::invalid_argument(text);
+      return value;
    };
 
    loadElement("Name", [this](const char* text) { SetName(text); });
-   loadElement("Width", [this](const char* text) { SetWidth(std::stoi(text)); });
-   loadElement("Height", [this](const char* text) { SetHeight(std::stoi(text)); });
-   loadElement("FirstLedNumber", [this](const char* text) { SetFirstLedNumber(std::stoi(text)); });
+   loadElement("Width", [&](const char* text) { SetWidth(toInt(text)); });
+   loadElement("Height", [&](const char* text) { SetHeight(toInt(text)); });
+   loadElement("FirstLedNumber", [&](const char* text) { SetFirstLedNumber(toInt(text)); });
    loadElement("OutputControllerName", [this](const char* text) { SetOutputControllerName(text); });
    loadElement("FadingCurveName", [this](const char* text) { SetFadingCurveName(text); });
-   loadElement("Brightness", [this](const char* text) { SetBrightness(std::stoi(text)); });
-   loadElement("BrightnessGammaCorrection", [this](const char* text) { SetBrightnessGammaCorrection(std::stof(text)); });
+   loadElement("Brightness", [&](const char* text) { SetBrightness(toInt(text)); });
+   loadElement("BrightnessGammaCorrection", [&](const char* text) { SetBrightnessGammaCorrection(toFloat(text)); });
 
    loadElement("LedStripArrangement",
-      [this](const char* text)
+      [&](const char* text)
       {
          std::string arrangement = text;
          if (arrangement == "LeftRightTopDown")
@@ -561,10 +526,12 @@ bool LedStrip::FromXml(const tinyxml2::XMLElement* element)
             SetLedStripArrangement(LedStripArrangementEnum::BottomUpAlternateLeftRight);
          else if (arrangement == "BottomUpAlternateRightLeft")
             SetLedStripArrangement(LedStripArrangementEnum::BottomUpAlternateRightLeft);
+         else
+            throw std::invalid_argument(text);
       });
 
    loadElement("ColorOrder",
-      [this](const char* text)
+      [&](const char* text)
       {
          std::string colorOrder = text;
          if (colorOrder == "RGB")
@@ -579,9 +546,11 @@ bool LedStrip::FromXml(const tinyxml2::XMLElement* element)
             SetColorOrder(RGBOrderEnum::BRG);
          else if (colorOrder == "BGR")
             SetColorOrder(RGBOrderEnum::BGR);
+         else
+            throw std::invalid_argument(text);
       });
 
-   return true;
+   return loaded;
 }
 
 }

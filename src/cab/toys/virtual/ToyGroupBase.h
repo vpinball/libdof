@@ -1,11 +1,19 @@
 #pragma once
 
+#include "DOF/Config.h"
 #include "../ToyBaseUpdatable.h"
 #include "../IMatrixToy.h"
 #include "../layer/ILayerToy.h"
-#include "../layer/LayerDictionary.h"
+#include "../layer/MatrixDictionaryBase.h"
 #include "../../Cabinet.h"
 #include "../ToyList.h"
+#include "../../../Log.h"
+#include "../../../general/MathExtensions.h"
+#include "../../../general/StringExtensions.h"
+#include <tinyxml2/tinyxml2.h>
+#include <algorithm>
+#include <climits>
+#include <stdexcept>
 #include <vector>
 #include <string>
 
@@ -18,156 +26,165 @@ public:
    ToyGroupBase();
    virtual ~ToyGroupBase();
 
+   const std::vector<std::vector<std::string>>& GetToyNames() const { return m_toyNames; }
+   void SetToyNames(const std::vector<std::vector<std::string>>& toyNames) { m_toyNames = toyNames; }
+   int GetLayerOffset() const { return m_layerOffset; }
+   void SetLayerOffset(int offset) { m_layerOffset = offset; }
+   virtual void UpdateOutputs() override;
+   virtual void UpdateToy() override;
    virtual void Init(Cabinet* cabinet) override;
    virtual void Reset() override;
    virtual void Finish() override;
-   virtual void UpdateToy() override;
+   MatrixDictionaryBase<MatrixElementType>& GetLayers() { return m_layers; }
+   const MatrixDictionaryBase<MatrixElementType>& GetLayers() const { return m_layers; }
    virtual MatrixElementType* GetLayer(int layerNr) override;
    virtual int GetHeight() const override;
    virtual int GetWidth() const override;
    virtual MatrixElementType GetElement(int layerNr, int x, int y) override;
    virtual void SetElement(int layerNr, int x, int y, const MatrixElementType& value) override;
-   const std::vector<std::vector<std::string>>& GetToyNames() const { return m_toyNames; }
-   void SetToyNames(const std::vector<std::vector<std::string>>& toyNames) { m_toyNames = toyNames; }
-   int GetLayerOffset() const { return m_layerOffset; }
-   void SetLayerOffset(int offset) { m_layerOffset = offset; }
-   LayerDictionary<MatrixElementType>& GetLayers() { return m_layers; }
-   const LayerDictionary<MatrixElementType>& GetLayers() const { return m_layers; }
 
-protected:
-   virtual void UpdateOutputs() override;
+   bool FromXml(const tinyxml2::XMLElement* element);
 
 private:
    std::vector<std::vector<std::string>> m_toyNames;
    std::vector<std::vector<ILayerToy<MatrixElementType>*>> m_toys;
-   LayerDictionary<MatrixElementType> m_layers;
    int m_layerOffset;
-   int m_width;
-   int m_height;
-
-   void InitializeToyMatrix(Cabinet* cabinet);
+   MatrixDictionaryBase<MatrixElementType> m_layers;
 };
 
 template <typename MatrixElementType>
 ToyGroupBase<MatrixElementType>::ToyGroupBase()
    : m_layerOffset(0)
-   , m_width(0)
-   , m_height(0)
 {
 }
 
 template <typename MatrixElementType> ToyGroupBase<MatrixElementType>::~ToyGroupBase() { }
 
-template <typename MatrixElementType> void ToyGroupBase<MatrixElementType>::Init(Cabinet* cabinet)
+template <typename MatrixElementType> void ToyGroupBase<MatrixElementType>::UpdateOutputs()
 {
-   InitializeToyMatrix(cabinet);
+   for (const auto& layer : m_layers)
+   {
+      int layerNr = layer.first + m_layerOffset;
 
-   m_layers = LayerDictionary<MatrixElementType>(m_width, m_height);
+      int height = GetHeight();
+      int width = GetWidth();
+
+      for (int y = 0; y < height; y++)
+      {
+         for (int x = 0; x < width; x++)
+         {
+            if (m_toys[x][y] != nullptr)
+               m_toys[x][y]->GetLayers().GetOrCreateLayer(layerNr, 1)[0] = layer.second[y * width + x];
+         }
+      }
+   }
 }
-
-template <typename MatrixElementType> void ToyGroupBase<MatrixElementType>::Reset() { m_layers = LayerDictionary<MatrixElementType>(m_width, m_height); }
-
-template <typename MatrixElementType> void ToyGroupBase<MatrixElementType>::Finish() { m_toys.clear(); }
 
 template <typename MatrixElementType> void ToyGroupBase<MatrixElementType>::UpdateToy() { UpdateOutputs(); }
 
-template <typename MatrixElementType> void ToyGroupBase<MatrixElementType>::UpdateOutputs()
+template <typename MatrixElementType> void ToyGroupBase<MatrixElementType>::Init(Cabinet* cabinet)
 {
-   std::vector<int> layerNumbers = m_layers.GetLayerNumbers();
-
-   for (int layerNr : layerNumbers)
+   int colCnt = 0;
+   int rowCnt = static_cast<int>(m_toyNames.size());
+   if (rowCnt > 0)
    {
-      int targetLayerNr = layerNr + m_layerOffset;
-      MatrixElementType* layerData = m_layers.GetLayer(layerNr, m_width * m_height);
+      for (const auto& row : m_toyNames)
+         colCnt = std::max(colCnt, static_cast<int>(row.size()));
+      colCnt = MathExtensions::Limit(colCnt, 1, INT_MAX);
+   }
+   else
+   {
+      m_toyNames.push_back({ "" });
+      rowCnt = 1;
+      colCnt = 1;
+   }
 
-      if (layerData != nullptr)
+   m_toys.assign(colCnt, std::vector<ILayerToy<MatrixElementType>*>(rowCnt, nullptr));
+
+   for (int y = 0; y < rowCnt; y++)
+   {
+      for (int x = 0; x < colCnt; x++)
       {
-         for (int y = 0; y < m_height; y++)
-         {
-            for (int x = 0; x < m_width; x++)
-            {
-               if (y < static_cast<int>(m_toys.size()) && x < static_cast<int>(m_toys[y].size()) && m_toys[y][x] != nullptr)
-               {
-                  LayerDictionary<MatrixElementType>& targetLayers = m_toys[y][x]->GetLayers();
-                  MatrixElementType* targetLayer = targetLayers.GetOrCreateLayer(targetLayerNr, 1);
-                  if (targetLayer != nullptr)
-                  {
-                     targetLayer[0] = layerData[y * m_width + x];
-                  }
-               }
-            }
-         }
+         if (static_cast<int>(m_toyNames[y].size()) > x)
+            m_toys[x][y] = dynamic_cast<ILayerToy<MatrixElementType>*>(cabinet->GetToys()->FindByName(m_toyNames[y][x]));
       }
    }
+
+   m_layers.Clear();
+   m_layers.SetWidth(GetWidth());
+   m_layers.SetHeight(GetHeight());
 }
 
-template <typename MatrixElementType> MatrixElementType* ToyGroupBase<MatrixElementType>::GetLayer(int layerNr) { return m_layers.GetLayer(layerNr, m_width * m_height); }
-
-template <typename MatrixElementType> int ToyGroupBase<MatrixElementType>::GetHeight() const { return m_height; }
-
-template <typename MatrixElementType> int ToyGroupBase<MatrixElementType>::GetWidth() const { return m_width; }
-
-template <typename MatrixElementType> MatrixElementType ToyGroupBase<MatrixElementType>::GetElement(int layerNr, int x, int y)
+template <typename MatrixElementType> void ToyGroupBase<MatrixElementType>::Reset()
 {
-   MatrixElementType* layer = m_layers.GetLayer(layerNr, m_width * m_height);
-   if (layer != nullptr && x >= 0 && x < m_width && y >= 0 && y < m_height)
-   {
-      return layer[y * m_width + x];
-   }
-   return MatrixElementType();
+   m_layers.Clear();
+   m_layers.SetWidth(GetWidth());
+   m_layers.SetHeight(GetHeight());
 }
+
+template <typename MatrixElementType> void ToyGroupBase<MatrixElementType>::Finish()
+{
+   ToyBaseUpdatable::Finish();
+   m_layers.Clear();
+   m_toys.clear();
+}
+
+template <typename MatrixElementType> MatrixElementType* ToyGroupBase<MatrixElementType>::GetLayer(int layerNr) { return m_layers.GetOrCreateLayer(layerNr); }
+
+template <typename MatrixElementType> int ToyGroupBase<MatrixElementType>::GetHeight() const { return m_toys.empty() ? 0 : static_cast<int>(m_toys[0].size()); }
+
+template <typename MatrixElementType> int ToyGroupBase<MatrixElementType>::GetWidth() const { return static_cast<int>(m_toys.size()); }
+
+template <typename MatrixElementType> MatrixElementType ToyGroupBase<MatrixElementType>::GetElement(int layerNr, int x, int y) { return m_layers.GetElement(layerNr, x, y); }
 
 template <typename MatrixElementType> void ToyGroupBase<MatrixElementType>::SetElement(int layerNr, int x, int y, const MatrixElementType& value)
 {
-   MatrixElementType* layer = m_layers.GetOrCreateLayer(layerNr, m_width * m_height);
-   if (layer != nullptr && x >= 0 && x < m_width && y >= 0 && y < m_height)
-   {
-      layer[y * m_width + x] = value;
-   }
+   m_layers.SetElement(layerNr, x, y, value);
 }
 
-template <typename MatrixElementType> void ToyGroupBase<MatrixElementType>::InitializeToyMatrix(Cabinet* cabinet)
+template <typename MatrixElementType> bool ToyGroupBase<MatrixElementType>::FromXml(const tinyxml2::XMLElement* element)
 {
-   if (cabinet == nullptr)
-      return;
+   if (!element)
+      return false;
 
+   const tinyxml2::XMLElement* nameElement = element->FirstChildElement("Name");
+   if (nameElement && nameElement->GetText())
+      SetName(nameElement->GetText());
 
-   m_height = static_cast<int>(m_toyNames.size());
-   m_width = 0;
-
-   if (m_height > 0)
+   const tinyxml2::XMLElement* toyNamesElement = element->FirstChildElement("ToyNames");
+   if (toyNamesElement)
    {
-      for (const auto& row : m_toyNames)
+      for (const tinyxml2::XMLElement* rowElement = toyNamesElement->FirstChildElement("Row"); rowElement; rowElement = rowElement->NextSiblingElement("Row"))
       {
-         m_width = std::max(m_width, static_cast<int>(row.size()));
+         std::vector<std::string> row;
+         for (const tinyxml2::XMLElement* columnElement = rowElement->FirstChildElement("Column"); columnElement; columnElement = columnElement->NextSiblingElement("Column"))
+            row.push_back(columnElement->GetText() ? columnElement->GetText() : "");
+         m_toyNames.push_back(row);
       }
    }
 
-   if (m_height == 0 || m_width == 0)
+   bool strict = Config::GetInstance()->IsStrictSetup();
+   const tinyxml2::XMLElement* layerOffsetElement = element->FirstChildElement("LayerOffset");
+   if (layerOffsetElement && layerOffsetElement->GetText())
    {
-      m_height = 1;
-      m_width = 1;
-      m_toyNames = { { "" } };
-   }
-
-
-   m_toys.clear();
-   m_toys.resize(m_height);
-
-   for (int y = 0; y < m_height; y++)
-   {
-      m_toys[y].resize(m_width, nullptr);
-
-      for (int x = 0; x < m_width; x++)
+      try
       {
-         if (y < static_cast<int>(m_toyNames.size()) && x < static_cast<int>(m_toyNames[y].size()) && !m_toyNames[y][x].empty())
-         {
-            IToy* toy = cabinet->GetToys()->FindByName(m_toyNames[y][x]);
-            ILayerToy<MatrixElementType>* layerToy = dynamic_cast<ILayerToy<MatrixElementType>*>(toy);
-            m_toys[y][x] = layerToy;
-         }
+         const char* text = layerOffsetElement->GetText();
+         size_t end = 0;
+         int value = std::stoi(text, &end);
+         if (strict && !StringExtensions::IsNullOrWhiteSpace(text + end))
+            throw std::invalid_argument(text);
+         SetLayerOffset(value);
+      }
+      catch (...)
+      {
+         Log::Warning(StringExtensions::Build("The value {0} is not valid for {1} of {2}.", layerOffsetElement->GetText(), "LayerOffset", GetName()));
+         if (strict)
+            return false;
       }
    }
+
+   return true;
 }
 
 }
