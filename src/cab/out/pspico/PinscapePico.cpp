@@ -22,6 +22,10 @@
 #include "../../../Log.h"
 #include "../../../general/StringExtensions.h"
 #include "../../Cabinet.h"
+#include "../../toys/ToyList.h"
+#include "../../toys/lwequivalent/LedWizEquivalent.h"
+#include "../OutputControllerList.h"
+#include "../adressableledstrip/PinscapePicoMX.h"
 
 namespace DOF
 {
@@ -38,6 +42,7 @@ void PinscapePico::Initialize()
 PinscapePico::PinscapePico()
 {
    m_dev = nullptr;
+   m_mxHelper = nullptr;
    m_number = -1;
    m_minCommandIntervalMs = 1;
    m_minCommandIntervalMsSet = false;
@@ -85,6 +90,66 @@ void PinscapePico::Init(Cabinet* cabinet)
    OutputControllerFlexCompleteBase::Init(cabinet);
 }
 
+void PinscapePico::InitMXDevice(Cabinet* cabinet, LedWizEquivalent* lweMain)
+{
+   Device* dev = m_dev;
+   for (Device* device : s_devices)
+   {
+      if (dev == nullptr && device->UnitNo() == m_number)
+         dev = device;
+   }
+   if (dev == nullptr)
+      return;
+
+   LedWizEquivalent* lweMX = nullptr;
+   if (dev->GetMxUnitNum() != 0)
+   {
+      LedWizEquivalent* other = nullptr;
+      for (IToy* toy : *cabinet->GetToys())
+      {
+         LedWizEquivalent* l = dynamic_cast<LedWizEquivalent*>(toy);
+         if (l && l->GetLedWizNumber() == dev->GetMxUnitNum())
+         {
+            other = l;
+            break;
+         }
+      }
+
+      if (other == nullptr)
+      {
+         lweMX = new LedWizEquivalent();
+         lweMX->SetLedWizNumber(dev->GetMxUnitNum());
+         lweMX->SetName(StringExtensions::Build("{0}-MX Equivalent", GetName()));
+
+         if (!cabinet->GetToys()->Contains(lweMX->GetName()))
+         {
+            cabinet->GetToys()->push_back(lweMX);
+            Log::Write(StringExtensions::Build(
+               "Added LedWiz Equivalent #{0} with name {1} for Pinscape Pico #{2} MX interface", std::to_string(lweMX->GetLedWizNumber()), lweMX->GetName(), std::to_string(m_number)));
+         }
+         else
+         {
+            delete lweMX;
+            lweMX = nullptr;
+         }
+      }
+      else
+      {
+         Log::Write(StringExtensions::Build("Pinscape Pico ({0}): MX unit number {1} is already claimed by {2}; Pinscape MX ports will not be available for this session",
+            dev->GetUnitName(), std::to_string(dev->GetMxUnitNum()), other->GetName()));
+      }
+   }
+
+   PinscapePicoMX* mx = new PinscapePicoMX(m_number);
+   if (mx->UpdateCabinetFromConfig(cabinet, dev, lweMain, lweMX))
+   {
+      cabinet->GetOutputControllers()->push_back(mx);
+      m_mxHelper = mx;
+   }
+   else
+      delete mx;
+}
+
 void PinscapePico::Finish() { OutputControllerFlexCompleteBase::Finish(); }
 
 bool PinscapePico::VerifySettings()
@@ -126,7 +191,7 @@ void PinscapePico::DisconnectFromController()
 {
    if (m_dev)
    {
-      bool turnedOff = m_dev->IsOpen() && m_dev->AllOff();
+      bool turnedOff = m_dev->IsOpen() && m_dev->AllOff(false);
       m_cacheInvalid = true;
       if (!turnedOff)
          throw std::runtime_error(StringExtensions::Build("PinscapePico {0} could not send ALL PORTS OFF", GetName()));
@@ -366,7 +431,7 @@ void PinscapePico::AllOff()
 {
    if (m_dev && m_dev->IsOpen())
    {
-      m_dev->AllOff();
+      m_dev->AllOff(false);
    }
 }
 
@@ -523,14 +588,18 @@ PinscapePico::Device::Device(hid_device* fp, const std::string& path, const std:
    , m_unitNo(0)
    , m_numOutputs(0)
    , m_unitName("NoName")
+   , m_mxUnitNum(0)
+   , m_plungerType(0)
+   , m_ledWizUnitMask(0)
+   , m_nudgeRange(0)
+   , m_firmwareVersionInt(0)
 {
-   DeviceRequest("QUERY DEVICE ID", 0x01);
    bool identified = false;
-   for (int i = 0; i < 16; ++i)
    {
-      uint8_t* buf = ReadUSB(100);
-      if (buf != nullptr && buf[1] == 0x01)
+      std::vector<uint8_t> reply;
+      if (DeviceQuery("QUERY DEVICE ID", 0x01, {}, reply, 100))
       {
+         uint8_t* buf = reply.data();
          m_unitNo = buf[2];
 
          char nameBuffer[33] = { 0 };
@@ -550,9 +619,14 @@ PinscapePico::Device::Device(hid_device* fp, const std::string& path, const std:
 
          m_numOutputs = ParseReportU16(buf, 45);
          m_plungerType = ParseReportU16(buf, 47);
+         m_ledWizUnitMask = ParseReportU16(buf, 49);
+         m_nudgeRange = buf[51];
+         m_firmwareVersion = StringExtensions::Build("{0}.{1}.{2}", std::to_string(buf[52]), std::to_string(buf[53]), std::to_string(buf[54]));
+         m_firmwareVersionInt = (buf[52] << 24) | (buf[53] << 16) | (buf[54] << 8);
+         m_mxUnitNum = buf[55];
 
-         Log::Write(StringExtensions::Build("Pinscape Pico discovery found unit #{0} ({1}), {2} output ports, Pico hardware ID {3}, protocol version {4}",
-            { std::to_string(m_unitNo), m_unitName, std::to_string(m_numOutputs), m_hardwareID, std::to_string(m_protocolVersion) }));
+         Log::Write(StringExtensions::Build("Pinscape Pico discovery found unit #{0} ({1}), {2} output ports, Pico hardware ID {3}, firmware {4}, protocol v{5}",
+            { std::to_string(m_unitNo), m_unitName, std::to_string(m_numOutputs), m_hardwareID, m_firmwareVersion, std::to_string(m_protocolVersion) }));
 
          if (m_numOutputs > 255)
          {
@@ -564,7 +638,6 @@ PinscapePico::Device::Device(hid_device* fp, const std::string& path, const std:
          SendWallClockTime();
 
          identified = true;
-         break;
       }
    }
 
@@ -610,6 +683,9 @@ uint8_t* PinscapePico::Device::ReadUSB(uint32_t timeoutMs)
       int result = hid_read_timeout(m_fp, buf, m_inputReportLength, timeoutMs);
       if (result == m_inputReportLength)
          return buf;
+
+      if (result == 0)
+         return nullptr;
 
       if (result < 0)
       {
@@ -666,6 +742,7 @@ bool PinscapePico::Device::WriteUSB(const std::string& desc, uint8_t* buf, uint3
    uint32_t actual = 0;
    for (int tries = 0; tries < 3; ++tries)
    {
+      std::lock_guard<std::mutex> lock(m_writeMutex);
       int result = hid_write(m_fp, buf, m_outputReportLength);
       if (result == static_cast<int>(m_outputReportLength))
          return true;
@@ -710,7 +787,14 @@ void PinscapePico::Device::Close()
    }
 }
 
-bool PinscapePico::Device::AllOff() { return DeviceRequest("ALL PORTS OFF", 0x20); }
+bool PinscapePico::Device::AllOff(bool mx)
+{
+   uint8_t flags = 0x00;
+   if (mx)
+      flags |= 0x01;
+
+   return DeviceRequest("ALL PORTS OFF", 0x20, { flags });
+}
 
 bool PinscapePico::Device::DeviceRequest(const std::string& desc, uint8_t commandId)
 {
@@ -718,6 +802,52 @@ bool PinscapePico::Device::DeviceRequest(const std::string& desc, uint8_t comman
    buf[0] = m_outputReportId;
    buf[1] = commandId;
    return WriteUSB(desc, buf, 100);
+}
+
+bool PinscapePico::Device::DeviceRequest(const std::string& desc, uint8_t commandId, const std::vector<uint8_t>& data)
+{
+   uint8_t buf[64] = { 0 };
+   if (data.size() > sizeof(buf) - 2)
+      return false;
+   buf[0] = m_outputReportId;
+   buf[1] = commandId;
+   std::copy(data.begin(), data.end(), buf + 2);
+   return WriteUSB(desc, buf, 100);
+}
+
+bool PinscapePico::Device::DeviceQuery(const std::string& desc, uint8_t commandId, const std::vector<uint8_t>& requestData, std::vector<uint8_t>& replyData, int maxWaitMs)
+{
+   return DeviceQuery(desc, commandId, requestData, replyData, [commandId](const std::vector<uint8_t>& buf) { return buf[1] == commandId; }, maxWaitMs);
+}
+
+bool PinscapePico::Device::DeviceQuery(const std::string& desc, uint8_t commandId, const std::vector<uint8_t>& requestData, std::vector<uint8_t>& replyData,
+   const std::function<bool(const std::vector<uint8_t>&)>& matchReply, int maxWaitMs)
+{
+   replyData.clear();
+
+   if (!DeviceRequest(desc, commandId, requestData))
+      return false;
+
+   auto endTime = std::chrono::steady_clock::now() + std::chrono::milliseconds(maxWaitMs);
+   for (;;)
+   {
+      auto now = std::chrono::steady_clock::now();
+      if (now > endTime)
+         break;
+
+      uint8_t* buf = ReadUSB(static_cast<uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(endTime - now).count()));
+      if (buf == nullptr)
+         break;
+
+      std::vector<uint8_t> report(buf, buf + m_inputReportLength);
+      if (matchReply(report))
+      {
+         replyData = report;
+         return true;
+      }
+   }
+
+   return false;
 }
 
 void PinscapePico::Device::SendWallClockTime()
