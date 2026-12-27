@@ -1,5 +1,7 @@
 #include "DirectoryInfo.h"
+#include "StringExtensions.h"
 
+#include <algorithm>
 #include <regex>
 #include <unordered_set>
 
@@ -49,6 +51,7 @@ std::vector<FileInfo> DirectoryInfo::GetFiles(const std::string& pattern) const
             result.emplace_back(entry.path().string());
       }
    }
+   std::sort(result.begin(), result.end(), [](const FileInfo& a, const FileInfo& b) { return StringExtensions::ToUpper(a.Name()) < StringExtensions::ToUpper(b.Name()); });
    return result;
 }
 
