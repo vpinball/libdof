@@ -27,7 +27,8 @@ public:
    static void Exception(const std::string& message);
    static void Debug(const std::string& message);
    static void Once(const std::string& key, const std::string& message);
-   static void Instrumentation(const std::string& key, const std::string& message);
+   static bool HasInstrumentations(const std::string& keys);
+   static void Instrumentation(const std::string& keys, const std::string& message);
 
 private:
    Log();

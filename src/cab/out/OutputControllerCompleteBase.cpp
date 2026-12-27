@@ -1,6 +1,7 @@
 #include "OutputControllerCompleteBase.h"
 #include "Output.h"
 #include "../../Log.h"
+#include "../../general/MathExtensions.h"
 #include "../../general/StringExtensions.h"
 #include <algorithm>
 #include <cstring>
@@ -66,27 +67,22 @@ void OutputControllerCompleteBase::Update()
 
 void OutputControllerCompleteBase::SetValues(int firstOutput, const uint8_t* values, int valueCount)
 {
-   if (firstOutput < 0 || values == nullptr || valueCount <= 0)
+   if (firstOutput >= static_cast<int>(m_outputValues.size()))
+      return;
+   if (firstOutput < 0)
+      return;
+   int copyLength = MathExtensions::Limit(static_cast<int>(m_outputValues.size()) - firstOutput, 0, valueCount);
+   if (copyLength < 1)
       return;
 
    std::lock_guard<std::mutex> lock(m_valueChangeMutex);
 
-   int requiredSize = firstOutput + valueCount;
-   if (static_cast<int>(m_outputValues.size()) < requiredSize)
-      m_outputValues.resize(requiredSize, 0);
+   std::memcpy(&m_outputValues[firstOutput], values, copyLength);
 
-   int maxCopyLength = static_cast<int>(m_outputValues.size()) - firstOutput;
-   int copyLength = std::min(valueCount, maxCopyLength);
+   if (m_inUseState == InUseState::Startup)
+      m_inUseState = InUseState::ValueChanged;
 
-   if (copyLength > 0)
-   {
-      std::memcpy(&m_outputValues[firstOutput], values, copyLength);
-
-      if (m_inUseState == InUseState::Startup)
-         m_inUseState = InUseState::ValueChanged;
-
-      m_updateRequired = true;
-   }
+   m_updateRequired = true;
 }
 
 void OutputControllerCompleteBase::SetupOutputs()

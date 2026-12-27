@@ -1,11 +1,14 @@
 #include "Motor.h"
+#include "DOF/Config.h"
 #include "../../Cabinet.h"
 #include "../../../pinballsupport/AlarmHandler.h"
 #include "../../out/IOutput.h"
 #include "../../../Log.h"
 #include "../../../general/MathExtensions.h"
+#include "../../../general/StringExtensions.h"
 #include <algorithm>
 #include <functional>
+#include <stdexcept>
 
 namespace DOF
 {
@@ -54,14 +57,12 @@ void Motor::UpdateOutputs()
    if (output == nullptr)
       return;
 
-   int p = GetCurrentValue().GetValue();
-   p = MathExtensions::Limit(p, 0, 255);
+   int p = m_fadingCurve.MapValue(MathExtensions::Limit(GetResultingValue(), 0, 255));
 
    if (p != 0)
    {
       int powerRange = (m_maxPower >= m_minPower) ? (m_maxPower - m_minPower) : (m_minPower - m_maxPower);
-      p = static_cast<int>((static_cast<double>(powerRange) / 255.0 * p) + m_minPower);
-      p = MathExtensions::Limit(p, m_minPower, m_maxPower);
+      p = MathExtensions::Limit(static_cast<int>(static_cast<double>(powerRange) / 255 * p) + m_minPower, m_minPower, m_maxPower);
    }
 
    if (p == 0)
@@ -184,5 +185,47 @@ void Motor::SetKickstartDurationMs(int value) { m_kickstartDurationMs = MathExte
 void Motor::SetMinPower(int value) { m_minPower = MathExtensions::Limit(value, 0, 255); }
 
 void Motor::SetMaxPower(int value) { m_maxPower = MathExtensions::Limit(value, 0, 255); }
+
+bool Motor::FromXml(const tinyxml2::XMLElement* element)
+{
+   if (!AnalogAlphaToy::FromXml(element))
+      return false;
+
+   bool strict = Config::GetInstance()->IsStrictSetup();
+   bool loaded = true;
+   auto loadElement = [&](const char* name, auto setter)
+   {
+      const tinyxml2::XMLElement* elem = element->FirstChildElement(name);
+      if (elem && elem->GetText())
+      {
+         try
+         {
+            setter(elem->GetText());
+         }
+         catch (...)
+         {
+            Log::Warning(StringExtensions::Build("The value {0} is not valid for {1} of {2}.", elem->GetText(), name, GetName()));
+            if (strict)
+               loaded = false;
+         }
+      }
+   };
+   auto toInt = [strict](const char* text)
+   {
+      size_t end = 0;
+      int value = std::stoi(text, &end);
+      if (strict && !StringExtensions::IsNullOrWhiteSpace(text + end))
+         throw std::invalid_argument(text);
+      return value;
+   };
+
+   loadElement("MaxRunTimeMs", [&](const char* text) { SetMaxRunTimeMs(toInt(text)); });
+   loadElement("KickstartPower", [&](const char* text) { SetKickstartPower(toInt(text)); });
+   loadElement("KickstartDurationMs", [&](const char* text) { SetKickstartDurationMs(toInt(text)); });
+   loadElement("MinPower", [&](const char* text) { SetMinPower(toInt(text)); });
+   loadElement("MaxPower", [&](const char* text) { SetMaxPower(toInt(text)); });
+
+   return loaded;
+}
 
 }

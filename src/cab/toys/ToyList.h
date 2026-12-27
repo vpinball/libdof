@@ -3,6 +3,7 @@
 #include "DOF/DOF.h"
 #include "IToy.h"
 #include "IToyUpdatable.h"
+#include <tinyxml2/tinyxml2.h>
 #include <vector>
 #include <string>
 
@@ -29,7 +30,7 @@ public:
    bool Contains(const std::string& name) const;
 
    void WriteXml();
-   void ReadXml();
+   bool FromXml(const tinyxml2::XMLElement* element);
 };
 
 }
