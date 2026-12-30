@@ -401,13 +401,13 @@ bool Cabinet::FromXml(const tinyxml2::XMLElement* element)
       m_outputControllers->FromXml(controllersElement);
    }
 
-   const tinyxml2::XMLElement* colorsElement = element->FirstChildElement("ColorList");
+   const tinyxml2::XMLElement* colorsElement = element->FirstChildElement("Colors");
    if (colorsElement && m_colors)
    {
       m_colors->FromXml(colorsElement);
    }
 
-   const tinyxml2::XMLElement* curvesElement = element->FirstChildElement("CurveList");
+   const tinyxml2::XMLElement* curvesElement = element->FirstChildElement("Curves");
    if (curvesElement && m_curves)
    {
       m_curves->FromXml(curvesElement);
