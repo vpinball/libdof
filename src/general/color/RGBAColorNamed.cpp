@@ -39,12 +39,16 @@ tinyxml2::XMLElement* RGBAColorNamed::ToXml(tinyxml2::XMLDocument& doc) const
 {
    tinyxml2::XMLElement* element = doc.NewElement(GetXmlElementName().c_str());
 
+   tinyxml2::XMLElement* hexColorElement = doc.NewElement("HexColor");
+   hexColorElement->SetText(GetHexColor().c_str());
+   element->InsertEndChild(hexColorElement);
+
    if (!m_name.empty())
    {
-      element->SetAttribute("Name", m_name.c_str());
+      tinyxml2::XMLElement* nameElement = doc.NewElement("Name");
+      nameElement->SetText(m_name.c_str());
+      element->InsertEndChild(nameElement);
    }
-
-   element->SetAttribute("HexColor", GetHexColor().c_str());
 
    return element;
 }
@@ -54,17 +58,13 @@ bool RGBAColorNamed::FromXml(const tinyxml2::XMLElement* element)
    if (!element)
       return false;
 
-   const char* nameAttr = element->Attribute("Name");
-   if (nameAttr)
-   {
-      m_name = nameAttr;
-   }
+   const tinyxml2::XMLElement* hexColorElement = element->FirstChildElement("HexColor");
+   if (hexColorElement && hexColorElement->GetText())
+      SetHexColor(hexColorElement->GetText());
 
-   const char* hexColorAttr = element->Attribute("HexColor");
-   if (hexColorAttr)
-   {
-      SetHexColor(hexColorAttr);
-   }
+   const tinyxml2::XMLElement* nameElement = element->FirstChildElement("Name");
+   if (nameElement && nameElement->GetText())
+      m_name = nameElement->GetText();
 
    return true;
 }
