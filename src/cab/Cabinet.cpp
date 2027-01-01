@@ -314,7 +314,11 @@ tinyxml2::XMLElement* Cabinet::ToXml(tinyxml2::XMLDocument& doc) const
    tinyxml2::XMLElement* element = doc.NewElement(GetXmlElementName().c_str());
 
    if (!m_name.empty())
-      element->SetAttribute("Name", m_name.c_str());
+   {
+      tinyxml2::XMLElement* nameElement = doc.NewElement("Name");
+      nameElement->SetText(m_name.c_str());
+      element->InsertEndChild(nameElement);
+   }
 
    tinyxml2::XMLElement* autoConfigElement = doc.NewElement("AutoConfigEnabled");
    autoConfigElement->SetText(m_autoConfigEnabled ? "true" : "false");
@@ -376,15 +380,15 @@ bool Cabinet::FromXml(const tinyxml2::XMLElement* element)
    if (!element)
       return false;
 
-   const char* name = element->Attribute("Name");
-   if (name)
-      m_name = name;
+   const tinyxml2::XMLElement* nameElement = element->FirstChildElement("Name");
+   if (nameElement && nameElement->GetText())
+      m_name = nameElement->GetText();
 
    const tinyxml2::XMLElement* autoConfigElement = element->FirstChildElement("AutoConfigEnabled");
    if (autoConfigElement && autoConfigElement->GetText())
    {
-      std::string autoConfigText = StringExtensions::ToLower(autoConfigElement->GetText());
-      m_autoConfigEnabled = (autoConfigText == "true");
+      if (!StringExtensions::TryParseBoolean(autoConfigElement->GetText(), m_autoConfigEnabled))
+         throw std::runtime_error(StringExtensions::Build("The value {0} is not valid for AutoConfigEnabled.", autoConfigElement->GetText()));
    }
 
    const tinyxml2::XMLElement* controllersElement = element->FirstChildElement("OutputControllers");
