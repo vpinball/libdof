@@ -1,6 +1,7 @@
 #include "TableVariablesDictionary.h"
 #include "../../Log.h"
 #include "../../general/StringExtensions.h"
+#include <algorithm>
 
 namespace DOF
 {
@@ -69,7 +70,8 @@ TableVariablesDictionary::TableVariablesDictionary(const std::vector<std::string
                   value = StringExtensions::Trim(vd.substr(lastPos, pos - lastPos));
                }
             }
-            if ((*this)[tableName].find(varName) == (*this)[tableName].end())
+            const VariablesDictionary& variables = (*this)[tableName];
+            if (std::none_of(variables.begin(), variables.end(), [&varName](const auto& kv) { return kv.first == varName; }))
                (*this)[tableName][varName] = value;
             else
             {

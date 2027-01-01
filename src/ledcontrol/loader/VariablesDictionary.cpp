@@ -7,6 +7,17 @@ namespace DOF
 
 VariablesDictionary::VariablesDictionary() { }
 
+std::string& VariablesDictionary::operator[](const std::string& key)
+{
+   for (auto& kv : *this)
+   {
+      if (kv.first == key)
+         return kv.second;
+   }
+   emplace_back(key, "");
+   return back().second;
+}
+
 VariablesDictionary::VariablesDictionary(const std::vector<std::string>& dataToParse)
 {
    for (const std::string& d : dataToParse)

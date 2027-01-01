@@ -146,7 +146,7 @@ std::unordered_map<int, std::unordered_map<int, IToy*>> Configurator::SetupCabin
 
                   for (IToy* toy : *cabinet->GetToys())
                   {
-                     if (toy->GetName() == outputName)
+                     if ((dynamic_cast<IMatrixToy<RGBAColor>*>(toy) || dynamic_cast<IMatrixToy<AnalogAlpha>*>(toy)) && toy->GetName() == outputName)
                      {
                         targetToy = toy;
                         break;
@@ -702,7 +702,6 @@ void Configurator::SetupTable(
 
                                  matrixEffect->SetActiveColor(activeColor);
                                  matrixEffect->SetInactiveColor(inactiveColor);
-                                 matrixEffect->SetFadeMode(tcs->GetBlink() > 0 ? FadeModeEnum::OnOff : FadeModeEnum::Fade);
 
                                  if (tcs->IsArea())
                                  {
