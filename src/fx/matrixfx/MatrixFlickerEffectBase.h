@@ -167,7 +167,7 @@ template <typename MatrixElementType> void MatrixFlickerEffectBase<MatrixElement
          m_inactiveFlickerObjects.erase(m_inactiveFlickerObjects.begin() + index);
 
          fo.StartTimestamp = std::chrono::steady_clock::now();
-         std::uniform_int_distribution<int> durationDist(min, max - 1);
+         std::uniform_int_distribution<int> durationDist(min, std::max(min, max - 1));
          fo.DurationMs = durationDist(m_randomGenerator) + m_flickerFadeDownDurationMs;
          m_activeFlickerObjects.push_back(fo);
       }
