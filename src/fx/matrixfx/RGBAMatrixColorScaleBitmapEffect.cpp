@@ -1,5 +1,6 @@
 #include "RGBAMatrixColorScaleBitmapEffect.h"
 #include "../../general/MathExtensions.h"
+#include <algorithm>
 
 namespace DOF
 {
@@ -24,12 +25,12 @@ void RGBAMatrixColorScaleBitmapEffect::Init(Table* table)
             PixelData p = this->m_pixels[x][y];
 
             double brightness = ((double)(p.red + p.green + p.blue) / 3.0);
-            brightness = MathExtensions::Limit((int)brightness, 0, 255);
+            brightness = std::clamp(brightness, 0.0, 255.0);
 
-            p.red = MathExtensions::Limit((int)(m_inactiveColor.GetRed() + ((float)(m_activeColor.GetRed() - m_inactiveColor.GetRed()) * brightness / 255.0f)), 0, 255);
-            p.green = MathExtensions::Limit((int)(m_inactiveColor.GetGreen() + ((float)(m_activeColor.GetGreen() - m_inactiveColor.GetGreen()) * brightness / 255.0f)), 0, 255);
-            p.blue = MathExtensions::Limit((int)(m_inactiveColor.GetBlue() + ((float)(m_activeColor.GetBlue() - m_inactiveColor.GetBlue()) * brightness / 255.0f)), 0, 255);
-            p.alpha = MathExtensions::Limit((int)(m_inactiveColor.GetAlpha() + ((float)(m_activeColor.GetAlpha() - m_inactiveColor.GetAlpha()) * brightness / 255.0f)), 0, 255);
+            p.red = MathExtensions::Limit(m_inactiveColor.GetRed() + (int)((float)(m_activeColor.GetRed() - m_inactiveColor.GetRed()) * brightness / 255.0f), 0, 255);
+            p.green = MathExtensions::Limit(m_inactiveColor.GetGreen() + (int)((float)(m_activeColor.GetGreen() - m_inactiveColor.GetGreen()) * brightness / 255.0f), 0, 255);
+            p.blue = MathExtensions::Limit(m_inactiveColor.GetBlue() + (int)((float)(m_activeColor.GetBlue() - m_inactiveColor.GetBlue()) * brightness / 255.0f), 0, 255);
+            p.alpha = MathExtensions::Limit(m_inactiveColor.GetAlpha() + (int)((float)(m_activeColor.GetAlpha() - m_inactiveColor.GetAlpha()) * brightness / 255.0f), 0, 255);
 
             this->m_pixels[x][y] = p;
          }

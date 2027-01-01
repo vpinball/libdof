@@ -29,6 +29,6 @@ float MathExtensions::Floor(float value) { return std::floor(value); }
 
 float MathExtensions::Ceiling(float value) { return std::ceil(value); }
 
-int MathExtensions::RoundToInt(float value) { return static_cast<int>(std::round(value)); }
+int MathExtensions::RoundToInt(float value) { return static_cast<int>(std::nearbyint(value)); }
 
 }

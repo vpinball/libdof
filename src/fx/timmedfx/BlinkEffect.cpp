@@ -59,15 +59,12 @@ void BlinkEffect::StartBlinking(TableElementData* tableElementData)
 
 void BlinkEffect::StopBlinking()
 {
-   if (m_blinkEnabled)
+   m_blinkEnabled = false;
+   if (m_untriggerBehaviour == BlinkEffectUntriggerBehaviourEnum::Immediate)
    {
-      m_blinkEnabled = false;
-      if (m_untriggerBehaviour == BlinkEffectUntriggerBehaviourEnum::Immediate)
-      {
-         m_table->GetPinball()->GetAlarms()->UnregisterAlarm(m_alarmCallback);
-         m_blinkTableElementData.m_value = 0;
-         TriggerTargetEffect(&m_blinkTableElementData);
-      }
+      m_table->GetPinball()->GetAlarms()->UnregisterAlarm(m_alarmCallback);
+      m_blinkTableElementData.m_value = 0;
+      TriggerTargetEffect(&m_blinkTableElementData);
    }
 }
 

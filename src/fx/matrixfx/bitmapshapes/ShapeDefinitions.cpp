@@ -173,6 +173,18 @@ ShapeDefinitions* ShapeDefinitions::GetShapeDefinitionsFromShapeDefinitionsXml(c
                   if (heightElement)
                      shape->SetBitmapHeight(heightElement->IntText(0));
 
+                  tinyxml2::XMLElement* extractModeElement = shapeElement->FirstChildElement("DataExtractMode");
+                  if (extractModeElement && extractModeElement->GetText())
+                  {
+                     std::string extractMode = extractModeElement->GetText();
+                     if (extractMode == "SinglePixelTopLeft")
+                        shape->SetDataExtractMode(FastBitmapDataExtractModeEnum::SinglePixelTopLeft);
+                     else if (extractMode == "SinglePixelCenter")
+                        shape->SetDataExtractMode(FastBitmapDataExtractModeEnum::SinglePixelCenter);
+                     else if (extractMode == "BlendPixels")
+                        shape->SetDataExtractMode(FastBitmapDataExtractModeEnum::BlendPixels);
+                  }
+
                   if (isAnimated)
                   {
                      ShapeAnimated* animatedShape = dynamic_cast<ShapeAnimated*>(shape);

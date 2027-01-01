@@ -133,7 +133,7 @@ template <typename MatrixElementType> void MatrixShiftEffectBase<MatrixElementTy
    toElementNr = 0;
    if (fromElementNr != toElementNr)
    {
-      if (fromElementNr != (float)(int)fromElementNr && (int)fromElementNr < (int)this->GetWidth() - 1)
+      if (fromElementNr != (float)(int)fromElementNr && std::floor(fromElementNr) < this->GetWidth() - 1)
          value[(int)fromElementNr] += (fromElementNr - (float)(int)fromElementNr) * (float)lastValue;
 
       toNr = MathExtensions::Limit((int)std::ceil(toElementNr), 0, 2147483647);
