@@ -9,6 +9,7 @@
 
 #include <tinyxml2/tinyxml2.h>
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -53,7 +54,11 @@ std::unordered_map<int, FileInfo> GlobalConfig::GetIniFilesDictionary(const std:
    {
       try
       {
-         DirectoryInfo di(m_iniFilesPath);
+         std::string iniFilesPath = m_iniFilesPath;
+#ifndef _WIN32
+         std::replace(iniFilesPath.begin(), iniFilesPath.end(), '\\', '/');
+#endif
+         DirectoryInfo di(iniFilesPath);
          if (di.Exists())
             lookupPaths.push_back(di.FullName());
       }
@@ -87,6 +92,10 @@ std::unordered_map<int, FileInfo> GlobalConfig::GetIniFilesDictionary(const std:
    }
 
    lookupPaths.push_back(std::filesystem::current_path().string());
+
+   std::string installFolder = DirectOutputHandler::GetInstallFolder();
+   if (!installFolder.empty())
+      lookupPaths.push_back(installFolder);
 
    std::unordered_map<int, FileInfo> iniFiles;
 
@@ -184,7 +193,7 @@ FileInfo* GlobalConfig::GetShapeDefinitionFile(const std::string& tableFilename,
          return fi;
       delete fi;
    }
-   std::string filePat = Path::Combine("{DllDir}", "DirectOutputShapes.xml");
+   std::string filePat = Path::Combine("{InstallDir}", "DirectOutputShapes.xml");
    FileInfo* fii = FilePattern(filePat).GetFirstMatchingFile(GetReplaceValuesDictionary(tableFilename, romName));
    if (fii != nullptr && fii->Exists())
       return fii;
@@ -296,19 +305,15 @@ std::unordered_map<std::string, std::string> GlobalConfig::GetReplaceValuesDicti
       }
    }
 
-   FileInfo fi(executablePath);
-   DirectoryInfo dir = fi.Directory();
-   d.emplace("DllDirectory", dir.FullName());
-   d.emplace("DllDir", dir.FullName());
-   d.emplace("AssemblyDirectory", dir.FullName());
-   d.emplace("AssemblyDir", dir.FullName());
-
-   std::string installFolder = DirectOutputHandler::GetInstallFolder();
-   if (!installFolder.empty())
-   {
-      d.emplace("InstallDir", installFolder);
-      d.emplace("BinDir", dir.FullName());
-   }
+   std::string installDir = DirectOutputHandler::GetInstallFolder();
+   if (installDir.empty())
+      installDir = std::filesystem::current_path().string();
+   d.emplace("DllDirectory", installDir);
+   d.emplace("DllDir", installDir);
+   d.emplace("AssemblyDirectory", installDir);
+   d.emplace("AssemblyDir", installDir);
+   d.emplace("InstallDir", installDir);
+   d.emplace("BinDir", executablePath);
 
    if (!StringExtensions::IsNullOrWhiteSpace(tableFilename))
    {
