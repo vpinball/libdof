@@ -199,7 +199,7 @@ void Pinscape::FindDevices()
       bool isLedWiz = pCurrentDevice->vendor_id == 0xFAFA && (pCurrentDevice->product_id >= 0x00F0 && pCurrentDevice->product_id <= 0x00FF);
       bool isPinscape = pCurrentDevice->vendor_id == 0x1209 && pCurrentDevice->product_id == 0xEAEA;
 
-      if ((isLedWiz || isPinscape) && pCurrentDevice->release_number > 7)
+      if ((isLedWiz || isPinscape) && pCurrentDevice->release_number >= 7)
       {
          std::string productName = GetDeviceProductName(pCurrentDevice);
          std::string lowerProductName = StringExtensions::ToLower(productName);
