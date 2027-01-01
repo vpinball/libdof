@@ -283,7 +283,7 @@ void LedControlConfig::ResolveRGBColors()
             for (size_t j = 0; j < m_colorConfigurations->Size(); j++)
             {
                ColorConfig* cc = (*m_colorConfigurations)[j];
-               if (StringExtensions::ToLower(cc->GetName()) == StringExtensions::ToLower(s->GetColorName()))
+               if (!cc->GetName().empty() && StringExtensions::ToLower(cc->GetName()) == StringExtensions::ToLower(s->GetColorName()))
                {
                   s->SetColorConfig(cc);
                   break;

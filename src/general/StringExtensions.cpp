@@ -21,14 +21,8 @@ int StringExtensions::ToInteger(const std::string& s)
 
 bool StringExtensions::IsInteger(const std::string& s)
 {
-   if (s.empty())
-      return false;
-
-   size_t start = 0;
-   if (s[0] == '-')
-      start = 1;
-
-   return std::all_of(s.begin() + start, s.end(), [](unsigned char c) { return std::isdigit(c); });
+   int value = 0;
+   return TryParseInt(s, value);
 }
 
 bool StringExtensions::IsNullOrEmpty(const std::string& s) { return s.empty(); }
@@ -267,6 +261,22 @@ bool StringExtensions::TryParseInt(const std::string& str, int& value)
    }
    std::from_chars_result result = std::from_chars(first, last, value);
    return result.ec == std::errc { } && result.ptr == last;
+}
+
+bool StringExtensions::TryParseBoolean(const std::string& str, bool& value)
+{
+   std::string s = ToLower(Trim(str));
+   if (s == "true" || s == "1")
+   {
+      value = true;
+      return true;
+   }
+   if (s == "false" || s == "0")
+   {
+      value = false;
+      return true;
+   }
+   return false;
 }
 
 bool StringExtensions::IsHexString(const std::string& s)
