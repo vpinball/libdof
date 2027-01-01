@@ -61,7 +61,7 @@ void DudesCabAutoConfigurator::AutoConfig(Cabinet* cabinet)
             {
                LedWizEquivalent* lwe = new LedWizEquivalent();
                lwe->SetLedWizNumber(ledWizNumber);
-               lwe->SetName(StringExtensions::Build("{0} Equivalent 1", controllerName));
+               lwe->SetName(StringExtensions::Build("{0} Equivalent", controllerName));
 
                for (int outputIndex = 1; outputIndex <= device->NumOutputs(); outputIndex++)
                {

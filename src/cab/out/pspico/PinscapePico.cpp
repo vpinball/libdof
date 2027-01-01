@@ -63,9 +63,9 @@ void PinscapePico::SetNumber(int value)
    if (value < 1 || value > 16)
       throw std::runtime_error(StringExtensions::Build("Pinscape Pico Unit Numbers must be between 1-16. The supplied number {0} is out of range.", std::to_string(value)));
 
-   if (GetName().empty() || GetName() == StringExtensions::Build("PinscapePico {0:00}", std::to_string(m_number)))
+   if (GetName().empty() || GetName() == StringExtensions::Build("Pinscape Pico {0:00}", std::to_string(m_number)))
    {
-      SetName(StringExtensions::Build("PinscapePico {0:00}", std::to_string(value)));
+      SetName(StringExtensions::Build("Pinscape Pico {0:00}", std::to_string(value)));
    }
 
    m_number = value;
