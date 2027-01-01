@@ -4,6 +4,7 @@
 #include "../../general/StringExtensions.h"
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 
 namespace DOF
 {
@@ -20,6 +21,26 @@ TableOverrideSettings* TableOverrideSettings::GetInstance()
 TableOverrideSettings::TableOverrideSettings() { }
 
 TableOverrideSettings::~TableOverrideSettings() { ClearSettings(); }
+
+bool TableOverrideSettings::FromXml(const tinyxml2::XMLElement* element)
+{
+   if (!element)
+      return false;
+
+   ClearSettings();
+
+   for (const tinyxml2::XMLElement* settingElement = element->FirstChildElement("TableOverrideSetting"); settingElement;
+      settingElement = settingElement->NextSiblingElement("TableOverrideSetting"))
+   {
+      TableOverrideSetting* setting = new TableOverrideSetting();
+      if (setting->FromXml(settingElement) && !FindByName(setting->GetName()))
+         AddSetting(setting);
+      else
+         delete setting;
+   }
+
+   return true;
+}
 
 void TableOverrideSettings::ActivateOverrides()
 {
@@ -70,8 +91,8 @@ TableOverrideSettingDevice* TableOverrideSettings::GetActiveDevice(IOutput* curr
 
    if (foundActiveDevice && recalculateOutputValue)
    {
-      double strengthFactor = foundActiveDevice->GetOutputPercent() / 100.0;
-      uint8_t newValue = static_cast<uint8_t>(currentOutput->GetOutput() * strengthFactor);
+      double strengthFactor = foundActiveDevice->GetOutputPercent() / 100.0f;
+      uint8_t newValue = static_cast<uint8_t>(std::clamp(std::nearbyint(currentOutput->GetOutput() * strengthFactor), 0.0, 255.0));
 
       if (foundActiveDevice->GetOutputPercent() == 0 && currentOutput->GetOutput() != 0)
          currentOutput->SetOutput(0);

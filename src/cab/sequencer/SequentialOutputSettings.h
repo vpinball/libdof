@@ -7,6 +7,8 @@
 namespace DOF
 {
 
+class IOutput;
+
 class SequentialOutputSettings : public std::vector<SequentialOutputSetting*>, public IXmlSerializable
 {
 public:
@@ -14,9 +16,8 @@ public:
 
    virtual ~SequentialOutputSettings();
 
-   SequentialOutputDevice* GetActiveSequentialDevice(const std::string& configPostfixID, int outputNumber) const;
-   int GetNextOutput(const std::string& configPostfixID, int outputNumber, int currentOutputNumber) const;
-
+   SequentialOutputDevice* GetActiveSequentialDevice(IOutput* currentOutput, int startingDeviceIndex, int currentDeviceIndex);
+   IOutput* GetNextOutput(IOutput* currentOutput, int startingDeviceIndex, int currentDeviceIndex);
 
    virtual tinyxml2::XMLElement* ToXml(tinyxml2::XMLDocument& doc) const override;
    virtual bool FromXml(const tinyxml2::XMLElement* element) override;

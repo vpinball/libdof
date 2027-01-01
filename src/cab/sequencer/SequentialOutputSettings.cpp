@@ -1,6 +1,10 @@
 #include "SequentialOutputSettings.h"
 
+#include "../out/Output.h"
+#include "../../Log.h"
+#include "../../general/StringExtensions.h"
 #include <algorithm>
+#include <chrono>
 
 namespace DOF
 {
@@ -20,32 +24,62 @@ void SequentialOutputSettings::Clear()
    clear();
 }
 
-SequentialOutputDevice* SequentialOutputSettings::GetActiveSequentialDevice(const std::string& configPostfixID, int outputNumber) const
+SequentialOutputDevice* SequentialOutputSettings::GetActiveSequentialDevice(IOutput* currentOutput, int startingDeviceIndex, int currentDeviceIndex)
 {
-   for (SequentialOutputSetting* setting : *this)
+   SequentialOutputDevice* foundActiveDevice = nullptr;
+
+   for (SequentialOutputSetting* sequentialSetting : *this)
    {
-      for (SequentialOutputDevice* device : setting->GetDevices())
+      if (!sequentialSetting->IsEnabled())
+         continue;
+
+      for (SequentialOutputDevice* device : sequentialSetting->GetSequentialOutputDeviceList())
       {
-         if (device->GetConfigPostfixID() == configPostfixID)
+         if ((currentDeviceIndex + startingDeviceIndex) == device->GetConfigPostfixID() && !device->GetOutputList().empty() && device->GetOutputList()[0] == currentOutput->GetNumber())
          {
-            const std::vector<int>& outputNumbers = device->GetOutputNumbers();
-            if (std::find(outputNumbers.begin(), outputNumbers.end(), outputNumber) != outputNumbers.end())
-            {
-               return device;
-            }
+            foundActiveDevice = device;
+            break;
          }
       }
    }
-   return nullptr;
+
+   return foundActiveDevice;
 }
 
-int SequentialOutputSettings::GetNextOutput(const std::string& configPostfixID, int outputNumber, int currentOutputNumber) const
+IOutput* SequentialOutputSettings::GetNextOutput(IOutput* currentOutput, int startingDeviceIndex, int currentDeviceIndex)
 {
-   SequentialOutputDevice* device = GetActiveSequentialDevice(configPostfixID, outputNumber);
-   if (device)
-      return device->GetNextOutput(currentOutputNumber);
+   SequentialOutputDevice* activeSequentialDevice = GetActiveSequentialDevice(currentOutput, startingDeviceIndex, currentDeviceIndex);
+   if (!activeSequentialDevice)
+      return currentOutput;
 
-   return currentOutputNumber;
+   int64_t currentTimeMilliseconds = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+   int64_t currentTimeDelta = currentTimeMilliseconds - activeSequentialDevice->GetOutputTimestamp();
+   activeSequentialDevice->SetOutputTimestamp(currentTimeMilliseconds);
+
+   Output* newOutput = new Output();
+   newOutput->SetOutput(currentOutput->GetOutput());
+   newOutput->SetName(currentOutput->GetName());
+   newOutput->SetNumber(currentOutput->GetNumber());
+
+   if (activeSequentialDevice->GetOutputList().size() > 1)
+   {
+      if (currentTimeDelta <= activeSequentialDevice->GetOutputMaxTime())
+      {
+         if (currentOutput->GetOutput() > 0)
+            newOutput->SetNumber(activeSequentialDevice->GetSetNextOutputValue());
+         else
+            newOutput->SetNumber(activeSequentialDevice->GetOutputList()[activeSequentialDevice->GetOutputIndex()]);
+
+         Log::Write(StringExtensions::Build(
+            "SequentialOutputSettings.getnextOutput... retrigger! currenttimeDelta={0}, name = {1}, old number={2}, new number={3}, currentdeviceIndex={4}, value={5}",
+            { std::to_string(currentTimeDelta), newOutput->GetName(), std::to_string(currentOutput->GetNumber()), std::to_string(newOutput->GetNumber()), std::to_string(currentDeviceIndex),
+               std::to_string(newOutput->GetOutput()) }));
+      }
+      else
+         activeSequentialDevice->SetOutputIndex(0);
+   }
+
+   return newOutput;
 }
 
 tinyxml2::XMLElement* SequentialOutputSettings::ToXml(tinyxml2::XMLDocument& doc) const
@@ -73,7 +107,7 @@ bool SequentialOutputSettings::FromXml(const tinyxml2::XMLElement* element)
    while (settingElement)
    {
       SequentialOutputSetting* setting = new SequentialOutputSetting();
-      if (setting->FromXml(settingElement))
+      if (setting->FromXml(settingElement) && std::none_of(begin(), end(), [setting](const SequentialOutputSetting* other) { return other->GetName() == setting->GetName(); }))
       {
          push_back(setting);
       }

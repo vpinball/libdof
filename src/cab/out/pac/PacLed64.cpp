@@ -4,6 +4,8 @@
 #include "../../../general/StringExtensions.h"
 #include "../../Cabinet.h"
 #include "../Output.h"
+#include "../../overrides/TableOverrideSettings.h"
+#include "../../schedules/ScheduledSettings.h"
 #include "../../../cab/CabinetOwner.h"
 
 #include <algorithm>
@@ -154,7 +156,15 @@ void PacLed64::OnOutputValueChanged(IOutput* output)
 
    InitializeUnits();
    PacLed64Unit* s = s_pacLed64Units.at(m_id);
-   s->UpdateValue(on);
+
+   IOutput* overriddenOutput = TableOverrideSettings::GetInstance()->GetNewRecalculatedOutput(output, 20, m_id - 1);
+   IOutput* scheduledOutput = ScheduledSettings::GetInstance().GetNewRecalculatedOutput(overriddenOutput, 20, m_id - 1);
+   s->UpdateValue(scheduledOutput);
+
+   if (scheduledOutput != overriddenOutput)
+      delete scheduledOutput;
+   if (overriddenOutput != output)
+      delete overriddenOutput;
 }
 
 tinyxml2::XMLElement* PacLed64::ToXml(tinyxml2::XMLDocument& doc) const

@@ -126,6 +126,7 @@ void Pinball::Setup(const std::string& globalConfigFileName, const std::string& 
    bool globalConfigLoaded = true;
 
    ScheduledSettings::GetInstance().Clear();
+   TableOverrideSettings::GetInstance()->ClearSettings();
    SequentialOutputSettings::GetInstance().Clear();
 
    try

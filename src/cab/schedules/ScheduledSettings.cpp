@@ -1,11 +1,11 @@
 #include "ScheduledSettings.h"
 #include "ScheduledSettingDevice.h"
-#include "../../general/MathExtensions.h"
 #include "../out/IOutput.h"
 #include "../out/Output.h"
 #include "../../Log.h"
 #include "../../general/StringExtensions.h"
 #include <algorithm>
+#include <cmath>
 #include <sstream>
 
 namespace DOF
@@ -69,7 +69,7 @@ bool ScheduledSettings::FromXml(const tinyxml2::XMLElement* element)
    while (settingElement)
    {
       ScheduledSetting* setting = new ScheduledSetting();
-      if (setting->FromXml(settingElement))
+      if (setting->FromXml(settingElement) && std::none_of(begin(), end(), [setting](const ScheduledSetting* other) { return other->GetName() == setting->GetName(); }))
       {
          push_back(setting);
       }
@@ -92,59 +92,51 @@ ScheduledSettingDevice* ScheduledSettings::GetActiveSchedule(IOutput* currentOut
    std::chrono::system_clock::time_point now = std::chrono::system_clock::now();
    int deviceID = startingDeviceIndex + currentDeviceIndex;
 
+   ScheduledSettingDevice* foundActiveDevice = nullptr;
+   ScheduledSetting* foundActiveSchedule = nullptr;
+
    for (ScheduledSetting* scheduledSetting : *this)
    {
-      if (!scheduledSetting || !scheduledSetting->IsEnabled())
+      if (!scheduledSetting->IsEnabled() || !scheduledSetting->IsTimeInRange(now))
          continue;
 
-      if (!scheduledSetting->IsTimeInRange(now))
-         continue;
-
-      const ScheduledSettingDeviceList& deviceList = scheduledSetting->GetScheduledSettingDeviceList();
-      for (ScheduledSettingDevice* device : deviceList)
+      for (ScheduledSettingDevice* device : scheduledSetting->GetScheduledSettingDeviceList())
       {
-         if (!device)
-            continue;
-
-         if (device->GetConfigPostfixID() != deviceID)
-            continue;
-
          const std::vector<int>& outputList = device->GetOutputList();
-         int outputNumber = currentOutput->GetNumber();
-
-         if (std::find(outputList.begin(), outputList.end(), outputNumber) == outputList.end())
-            continue;
-
-         if (recalculateOutputValue)
+         if (device->GetConfigPostfixID() == deviceID && std::find(outputList.begin(), outputList.end(), currentOutput->GetNumber()) != outputList.end())
          {
-            int outputPercent = device->GetOutputPercent();
-            int originalValue = currentOutput->GetOutput();
-            int newValue = (originalValue * outputPercent) / 100;
-            newValue = MathExtensions::Limit(newValue, 0, 255);
-
-            if (std::find(m_cacheList.begin(), m_cacheList.end(), device) == m_cacheList.end())
-            {
-               m_cacheList.push_back(device);
-
-               if (originalValue != 0)
-               {
-                  std::ostringstream strengthFactor;
-                  strengthFactor << (outputPercent / 100.0);
-                  Log::Write(StringExtensions::Build("ScheduledSettings.GetActiveSchedule: found active schedule: {0} [{1}-{2}] at channel #{3} on device config {4}, applying strength multiplier: {5}, old value={6}, new value={7}",
-                     { scheduledSetting->GetName(), scheduledSetting->GetClockStart(), scheduledSetting->GetClockEnd(), std::to_string(outputNumber), device->GetName(), strengthFactor.str(),
-                        std::to_string(originalValue), std::to_string(newValue) }));
-               }
-            }
-
-            if (outputPercent != 100)
-               currentOutput->SetOutput(static_cast<uint8_t>(newValue));
+            foundActiveDevice = device;
+            foundActiveSchedule = scheduledSetting;
+            break;
          }
-
-         return device;
       }
    }
 
-   return nullptr;
+   if (foundActiveDevice && recalculateOutputValue)
+   {
+      double strengthFactor = foundActiveDevice->GetOutputPercent() / 100.0f;
+      int originalValue = currentOutput->GetOutput();
+      uint8_t newValue = static_cast<uint8_t>(std::clamp(std::nearbyint(originalValue * strengthFactor), 0.0, 255.0));
+
+      if (std::find(m_cacheList.begin(), m_cacheList.end(), foundActiveDevice) == m_cacheList.end())
+      {
+         m_cacheList.push_back(foundActiveDevice);
+
+         if (originalValue != 0)
+         {
+            std::ostringstream strength;
+            strength << strengthFactor;
+            Log::Write(StringExtensions::Build("ScheduledSettings.GetActiveSchedule: found active schedule: {0} [{1}-{2}] at channel #{3} on device config {4}, applying strength multiplier: {5}, old value={6}, new value={7}",
+               { foundActiveSchedule->GetName(), foundActiveSchedule->GetClockStart(), foundActiveSchedule->GetClockEnd(), std::to_string(currentOutput->GetNumber()), foundActiveDevice->GetName(), strength.str(),
+                  std::to_string(originalValue), std::to_string(newValue) }));
+         }
+      }
+
+      if (foundActiveDevice->GetOutputPercent() != 100)
+         currentOutput->SetOutput(newValue);
+   }
+
+   return foundActiveDevice;
 }
 
 IOutput* ScheduledSettings::GetNewRecalculatedOutput(IOutput* currentOutput, int startingDeviceIndex, int currentDeviceIndex)

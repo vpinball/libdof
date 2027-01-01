@@ -1,5 +1,6 @@
 #include "ScheduledSetting.h"
 #include "../../general/MathExtensions.h"
+#include "../../general/StringExtensions.h"
 #include <tinyxml2/tinyxml2.h>
 
 #include <sstream>
@@ -10,7 +11,7 @@ namespace DOF
 
 ScheduledSetting::ScheduledSetting()
    : m_name("")
-   , m_enabled(true)
+   , m_enabled(false)
    , m_clockStart("")
    , m_clockEnd("")
 {
@@ -28,7 +29,7 @@ bool ScheduledSetting::IsTimeInRange(const std::chrono::system_clock::time_point
    std::time_t time = std::chrono::system_clock::to_time_t(now);
    std::tm* localTime = std::localtime(&time);
 
-   return IsTimeInRange(range, localTime->tm_hour, localTime->tm_min);
+   return IsTimeInRange(range, localTime->tm_hour * 3600 + localTime->tm_min * 60 + localTime->tm_sec);
 }
 
 ScheduledSetting::TimeRange ScheduledSetting::ParseMilitaryTime(const std::string& clockStart, const std::string& clockEnd) const
@@ -51,7 +52,7 @@ ScheduledSetting::TimeRange ScheduledSetting::ParseMilitaryTime(const std::strin
 
       int startMinutes = range.startHour * 60 + range.startMinute;
       int endMinutes = range.endHour * 60 + range.endMinute;
-      range.crossesMidnight = (startMinutes >= endMinutes);
+      range.crossesMidnight = (startMinutes > endMinutes);
    }
    catch (...)
    {
@@ -60,19 +61,18 @@ ScheduledSetting::TimeRange ScheduledSetting::ParseMilitaryTime(const std::strin
    return range;
 }
 
-bool ScheduledSetting::IsTimeInRange(const TimeRange& range, int hour, int minute) const
+bool ScheduledSetting::IsTimeInRange(const TimeRange& range, int secondOfDay) const
 {
-   int currentMinutes = hour * 60 + minute;
-   int startMinutes = range.startHour * 60 + range.startMinute;
-   int endMinutes = range.endHour * 60 + range.endMinute;
+   int startSecond = (range.startHour * 60 + range.startMinute) * 60;
+   int endSecond = (range.endHour * 60 + range.endMinute) * 60;
 
    if (range.crossesMidnight)
    {
-      return (currentMinutes >= startMinutes) || (currentMinutes <= endMinutes);
+      return (secondOfDay >= startSecond) || (secondOfDay <= endSecond);
    }
    else
    {
-      return (currentMinutes >= startMinutes) && (currentMinutes <= endMinutes);
+      return (secondOfDay >= startSecond) && (secondOfDay <= endSecond);
    }
 }
 
@@ -123,10 +123,7 @@ bool ScheduledSetting::FromXml(const tinyxml2::XMLElement* element)
 
    const tinyxml2::XMLElement* enabledElement = element->FirstChildElement("Enabled");
    if (enabledElement && enabledElement->GetText())
-   {
-      std::string enabledText = enabledElement->GetText();
-      m_enabled = (enabledText == "true" || enabledText == "True");
-   }
+      StringExtensions::TryParseBoolean(enabledElement->GetText(), m_enabled);
 
    const tinyxml2::XMLElement* startElement = element->FirstChildElement("ClockStart");
    if (startElement && startElement->GetText())

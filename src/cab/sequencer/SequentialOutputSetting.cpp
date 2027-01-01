@@ -1,69 +1,59 @@
 #include "SequentialOutputSetting.h"
-#include "../../general/MathExtensions.h"
-
-#include <sstream>
-#include <algorithm>
+#include "../../general/StringExtensions.h"
+#include <tinyxml2/tinyxml2.h>
 
 namespace DOF
 {
 
 SequentialOutputDevice::SequentialOutputDevice()
-   : m_outputMaxTime(500)
+   : m_configPostfixID(0)
+   , m_outputMaxTime(0)
+   , m_outputTimestamp(0)
    , m_outputIndex(0)
-   , m_outputTimestamp(std::chrono::steady_clock::now())
 {
 }
 
-void SequentialOutputDevice::SetOutputIndex(int value)
+void SequentialOutputDevice::SetOutputs(const std::string& value)
 {
-   if (!m_outputNumbers.empty())
-      m_outputIndex = MathExtensions::Limit(value, 0, static_cast<int>(m_outputNumbers.size() - 1));
-   else
-      m_outputIndex = 0;
+   m_outputs = value;
+   m_outputList.clear();
+   for (const std::string& part : StringExtensions::Split(value, { ',' }))
+   {
+      int number = 0;
+      if (StringExtensions::TryParseInt(part, number))
+         m_outputList.push_back(number);
+   }
 }
 
-int SequentialOutputDevice::GetNextOutput(int currentOutputNumber)
+int SequentialOutputDevice::GetSetNextOutputValue()
 {
-   if (m_outputNumbers.empty())
-      return currentOutputNumber;
+   m_outputIndex++;
 
-   auto now = std::chrono::steady_clock::now();
-   auto timeDelta = std::chrono::duration_cast<std::chrono::milliseconds>(now - m_outputTimestamp).count();
-
-   if (timeDelta <= m_outputMaxTime)
-   {
-      m_outputIndex = (m_outputIndex + 1) % m_outputNumbers.size();
-      m_outputTimestamp = now;
-      return m_outputNumbers[m_outputIndex];
-   }
-   else
-   {
+   if (m_outputIndex == static_cast<int>(m_outputList.size()))
       m_outputIndex = 0;
-      m_outputTimestamp = now;
-      return m_outputNumbers[m_outputIndex];
-   }
+
+   return m_outputList[m_outputIndex];
 }
 
 tinyxml2::XMLElement* SequentialOutputDevice::ToXml(tinyxml2::XMLDocument& doc) const
 {
    tinyxml2::XMLElement* element = doc.NewElement(GetXmlElementName().c_str());
 
-   if (!m_configPostfixID.empty())
-      element->SetAttribute("ConfigPostfixID", m_configPostfixID.c_str());
+   tinyxml2::XMLElement* nameElement = doc.NewElement("Name");
+   nameElement->SetText(m_name.c_str());
+   element->InsertEndChild(nameElement);
 
-   element->SetAttribute("OutputMaxTime", m_outputMaxTime);
+   tinyxml2::XMLElement* configElement = doc.NewElement("ConfigPostfixID");
+   configElement->SetText(m_configPostfixID);
+   element->InsertEndChild(configElement);
 
-   if (!m_outputNumbers.empty())
-   {
-      std::ostringstream oss;
-      for (size_t i = 0; i < m_outputNumbers.size(); ++i)
-      {
-         if (i > 0)
-            oss << ",";
-         oss << m_outputNumbers[i];
-      }
-      element->SetAttribute("OutputNumbers", oss.str().c_str());
-   }
+   tinyxml2::XMLElement* outputsElement = doc.NewElement("Outputs");
+   outputsElement->SetText(m_outputs.c_str());
+   element->InsertEndChild(outputsElement);
+
+   tinyxml2::XMLElement* maxTimeElement = doc.NewElement("OutputMaxTime");
+   maxTimeElement->SetText(m_outputMaxTime);
+   element->InsertEndChild(maxTimeElement);
 
    return element;
 }
@@ -73,75 +63,55 @@ bool SequentialOutputDevice::FromXml(const tinyxml2::XMLElement* element)
    if (!element)
       return false;
 
-   const char* configPostfixID = element->Attribute("ConfigPostfixID");
-   if (configPostfixID)
-      m_configPostfixID = configPostfixID;
+   const tinyxml2::XMLElement* nameElement = element->FirstChildElement("Name");
+   if (nameElement && nameElement->GetText())
+      m_name = nameElement->GetText();
 
-   element->QueryIntAttribute("OutputMaxTime", &m_outputMaxTime);
+   const tinyxml2::XMLElement* configElement = element->FirstChildElement("ConfigPostfixID");
+   if (configElement)
+      configElement->QueryIntText(&m_configPostfixID);
 
-   const char* outputNumbers = element->Attribute("OutputNumbers");
-   if (outputNumbers)
-   {
-      m_outputNumbers.clear();
-      std::string str(outputNumbers);
-      std::istringstream iss(str);
-      std::string token;
+   const tinyxml2::XMLElement* outputsElement = element->FirstChildElement("Outputs");
+   if (outputsElement && outputsElement->GetText())
+      SetOutputs(outputsElement->GetText());
 
-      while (std::getline(iss, token, ','))
-      {
-         try
-         {
-            int number = std::stoi(token);
-            m_outputNumbers.push_back(number);
-         }
-         catch (...)
-         {
-         }
-      }
-
-      SetOutputIndex(0);
-   }
+   const tinyxml2::XMLElement* maxTimeElement = element->FirstChildElement("OutputMaxTime");
+   if (maxTimeElement)
+      maxTimeElement->QueryIntText(&m_outputMaxTime);
 
    return true;
 }
 
-SequentialOutputSetting::SequentialOutputSetting() { }
+SequentialOutputSetting::SequentialOutputSetting()
+   : m_enabled(false)
+{
+}
 
 SequentialOutputSetting::~SequentialOutputSetting() { ClearDevices(); }
 
-void SequentialOutputSetting::AddDevice(SequentialOutputDevice* device)
-{
-   if (device && std::find(m_devices.begin(), m_devices.end(), device) == m_devices.end())
-      m_devices.push_back(device);
-}
-
-void SequentialOutputSetting::RemoveDevice(SequentialOutputDevice* device)
-{
-   auto it = std::find(m_devices.begin(), m_devices.end(), device);
-   if (it != m_devices.end())
-   {
-      delete *it;
-      m_devices.erase(it);
-   }
-}
-
 void SequentialOutputSetting::ClearDevices()
 {
-   for (SequentialOutputDevice* device : m_devices)
+   for (SequentialOutputDevice* device : m_sequentialOutputDeviceList)
       delete device;
-   m_devices.clear();
+   m_sequentialOutputDeviceList.clear();
 }
 
 tinyxml2::XMLElement* SequentialOutputSetting::ToXml(tinyxml2::XMLDocument& doc) const
 {
    tinyxml2::XMLElement* element = doc.NewElement(GetXmlElementName().c_str());
 
-   for (const SequentialOutputDevice* device : m_devices)
-   {
-      tinyxml2::XMLElement* deviceElement = device->ToXml(doc);
-      if (deviceElement)
-         element->InsertEndChild(deviceElement);
-   }
+   tinyxml2::XMLElement* nameElement = doc.NewElement("Name");
+   nameElement->SetText(m_name.c_str());
+   element->InsertEndChild(nameElement);
+
+   tinyxml2::XMLElement* enabledElement = doc.NewElement("Enabled");
+   enabledElement->SetText(m_enabled);
+   element->InsertEndChild(enabledElement);
+
+   tinyxml2::XMLElement* devicesElement = doc.NewElement("SequentialOutputDeviceList");
+   for (const SequentialOutputDevice* device : m_sequentialOutputDeviceList)
+      devicesElement->InsertEndChild(device->ToXml(doc));
+   element->InsertEndChild(devicesElement);
 
    return element;
 }
@@ -153,20 +123,26 @@ bool SequentialOutputSetting::FromXml(const tinyxml2::XMLElement* element)
 
    ClearDevices();
 
-   const tinyxml2::XMLElement* deviceElement = element->FirstChildElement("SequentialOutputDevice");
-   while (deviceElement)
-   {
-      SequentialOutputDevice* device = new SequentialOutputDevice();
-      if (device->FromXml(deviceElement))
-      {
-         m_devices.push_back(device);
-      }
-      else
-      {
-         delete device;
-      }
+   const tinyxml2::XMLElement* nameElement = element->FirstChildElement("Name");
+   if (nameElement && nameElement->GetText())
+      m_name = nameElement->GetText();
 
-      deviceElement = deviceElement->NextSiblingElement("SequentialOutputDevice");
+   const tinyxml2::XMLElement* enabledElement = element->FirstChildElement("Enabled");
+   if (enabledElement && enabledElement->GetText())
+      StringExtensions::TryParseBoolean(enabledElement->GetText(), m_enabled);
+
+   const tinyxml2::XMLElement* devicesElement = element->FirstChildElement("SequentialOutputDeviceList");
+   if (devicesElement)
+   {
+      for (const tinyxml2::XMLElement* deviceElement = devicesElement->FirstChildElement("SequentialOutputDevice"); deviceElement;
+         deviceElement = deviceElement->NextSiblingElement("SequentialOutputDevice"))
+      {
+         SequentialOutputDevice* device = new SequentialOutputDevice();
+         if (device->FromXml(deviceElement))
+            m_sequentialOutputDeviceList.push_back(device);
+         else
+            delete device;
+      }
    }
 
    return true;

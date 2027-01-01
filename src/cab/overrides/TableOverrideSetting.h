@@ -38,6 +38,8 @@ public:
    void AddTableOverrideSettingDevice(TableOverrideSettingDevice* device);
    void ClearTableOverrideSettingDevices();
 
+   bool FromXml(const tinyxml2::XMLElement* element);
+
 private:
    std::string m_name;
    bool m_enabled;

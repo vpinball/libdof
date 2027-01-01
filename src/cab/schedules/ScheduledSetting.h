@@ -53,7 +53,7 @@ private:
    };
 
    TimeRange ParseMilitaryTime(const std::string& clockStart, const std::string& clockEnd) const;
-   bool IsTimeInRange(const TimeRange& range, int hour, int minute) const;
+   bool IsTimeInRange(const TimeRange& range, int secondOfDay) const;
 };
 
 }

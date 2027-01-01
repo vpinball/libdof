@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DOF/DOF.h"
+#include <tinyxml2/tinyxml2.h>
 #include <string>
 #include <vector>
 
@@ -24,6 +25,8 @@ public:
    void SetOutputs(const std::string& outputs);
 
    const std::vector<int>& GetOutputList() const { return m_outputList; }
+
+   bool FromXml(const tinyxml2::XMLElement* element);
 
    int GetOutputPercent() const { return m_outputPercent; }
    void SetOutputPercent(int outputPercent) { m_outputPercent = outputPercent; }

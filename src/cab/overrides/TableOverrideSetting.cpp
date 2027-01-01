@@ -79,6 +79,44 @@ void TableOverrideSetting::ParseTables()
    }
 }
 
+bool TableOverrideSetting::FromXml(const tinyxml2::XMLElement* element)
+{
+   if (!element)
+      return false;
+
+   const tinyxml2::XMLElement* nameElement = element->FirstChildElement("Name");
+   if (nameElement && nameElement->GetText())
+      m_name = nameElement->GetText();
+
+   const tinyxml2::XMLElement* enabledElement = element->FirstChildElement("Enabled");
+   if (enabledElement && enabledElement->GetText())
+      StringExtensions::TryParseBoolean(enabledElement->GetText(), m_enabled);
+
+   const tinyxml2::XMLElement* romsElement = element->FirstChildElement("Roms");
+   if (romsElement && romsElement->GetText())
+      SetRoms(romsElement->GetText());
+
+   const tinyxml2::XMLElement* tablesElement = element->FirstChildElement("Tables");
+   if (tablesElement && tablesElement->GetText())
+      SetTables(tablesElement->GetText());
+
+   const tinyxml2::XMLElement* devicesElement = element->FirstChildElement("TableOverrideSettingDeviceList");
+   if (devicesElement)
+   {
+      for (const tinyxml2::XMLElement* deviceElement = devicesElement->FirstChildElement("TableOverrideSettingDevice"); deviceElement;
+         deviceElement = deviceElement->NextSiblingElement("TableOverrideSettingDevice"))
+      {
+         TableOverrideSettingDevice* device = new TableOverrideSettingDevice();
+         if (device->FromXml(deviceElement))
+            AddTableOverrideSettingDevice(device);
+         else
+            delete device;
+      }
+   }
+
+   return true;
+}
+
 void TableOverrideSetting::AddTableOverrideSettingDevice(TableOverrideSettingDevice* device)
 {
    if (device)
