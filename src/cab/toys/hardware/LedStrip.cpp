@@ -46,7 +46,7 @@ LedStrip::~LedStrip() { }
 
 void LedStrip::SetWidth(int value)
 {
-   int newWidth = MathExtensions::Limit(value, 1, 1000);
+   int newWidth = MathExtensions::Limit(value, 1, INT_MAX);
    if (newWidth != m_width)
    {
       m_width = newWidth;
@@ -56,7 +56,7 @@ void LedStrip::SetWidth(int value)
 
 void LedStrip::SetHeight(int value)
 {
-   int newHeight = MathExtensions::Limit(value, 1, 1000);
+   int newHeight = MathExtensions::Limit(value, 1, INT_MAX);
    if (newHeight != m_height)
    {
       m_height = newHeight;
@@ -68,7 +68,7 @@ void LedStrip::SetFirstLedNumber(int value) { m_firstLedNumber = MathExtensions:
 
 void LedStrip::SetBrightnessGammaCorrection(float value) { m_brightnessGammaCorrection = MathExtensions::Limit(value, 0.1f, 10.0f); }
 
-void LedStrip::SetBrightness(int value) { m_brightness = MathExtensions::Limit(static_cast<float>(value) / 100.0f, 0.0f, 1.0f); }
+void LedStrip::SetBrightness(int value) { m_brightness = MathExtensions::Limit(static_cast<float>(value) * 0.01f, 0.0f, 1.0f); }
 
 void LedStrip::InitFadingCurve(Cabinet* cabinet)
 {
@@ -370,7 +370,7 @@ void LedStrip::SetOutputData()
 
       if (m_brightness < 1.0f)
       {
-         float correctedBrightness = std::pow(m_brightness, m_brightnessGammaCorrection);
+         float correctedBrightness = static_cast<float>(std::pow(static_cast<double>(m_brightness), static_cast<double>(m_brightnessGammaCorrection)));
          for (int num = 0; num < static_cast<int>(m_outputData.size()); ++num)
          {
             m_outputData[num] = static_cast<uint8_t>(m_outputData[num] * correctedBrightness);
@@ -538,7 +538,7 @@ bool LedStrip::FromXml(const tinyxml2::XMLElement* element)
             SetColorOrder(RGBOrderEnum::RGB);
          else if (colorOrder == "RBG")
             SetColorOrder(RGBOrderEnum::RBG);
-         else if (colorOrder == "GRB")
+         else if (colorOrder == "GRB" || colorOrder == "WS2812")
             SetColorOrder(RGBOrderEnum::GRB);
          else if (colorOrder == "GBR")
             SetColorOrder(RGBOrderEnum::GBR);
