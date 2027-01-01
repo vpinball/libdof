@@ -119,9 +119,15 @@ tinyxml2::XMLElement* PacUIO::ToXml(tinyxml2::XMLDocument& doc) const
    tinyxml2::XMLElement* element = doc.NewElement(GetXmlElementName().c_str());
 
    if (!GetName().empty())
-      element->SetAttribute("Name", GetName().c_str());
+   {
+      tinyxml2::XMLElement* nameElement = doc.NewElement("Name");
+      nameElement->SetText(GetName().c_str());
+      element->InsertEndChild(nameElement);
+   }
 
-   element->SetAttribute("Id", m_id);
+   tinyxml2::XMLElement* idElement = doc.NewElement("Id");
+   idElement->SetText(m_id);
+   element->InsertEndChild(idElement);
 
    return element;
 }
@@ -131,13 +137,17 @@ bool PacUIO::FromXml(const tinyxml2::XMLElement* element)
    if (!element)
       return false;
 
-   const char* name = element->Attribute("Name");
-   if (name)
-      SetName(name);
+   const tinyxml2::XMLElement* nameElement = element->FirstChildElement("Name");
+   if (nameElement && nameElement->GetText())
+      SetName(nameElement->GetText());
+   else if (element->Attribute("Name"))
+      SetName(element->Attribute("Name"));
 
-   int id = element->IntAttribute("Id", -1);
-   if (id != -1)
-      SetId(id);
+   const tinyxml2::XMLElement* idElement = element->FirstChildElement("Id");
+   if (idElement && idElement->GetText())
+      SetId(std::stoi(idElement->GetText()));
+   else if (element->Attribute("Id"))
+      SetId(element->IntAttribute("Id"));
 
    return true;
 }

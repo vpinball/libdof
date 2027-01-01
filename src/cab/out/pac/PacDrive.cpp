@@ -100,7 +100,11 @@ tinyxml2::XMLElement* PacDrive::ToXml(tinyxml2::XMLDocument& doc) const
    tinyxml2::XMLElement* element = doc.NewElement(GetXmlElementName().c_str());
 
    if (!GetName().empty())
-      element->SetAttribute("Name", GetName().c_str());
+   {
+      tinyxml2::XMLElement* nameElement = doc.NewElement("Name");
+      nameElement->SetText(GetName().c_str());
+      element->InsertEndChild(nameElement);
+   }
 
    return element;
 }
@@ -110,9 +114,11 @@ bool PacDrive::FromXml(const tinyxml2::XMLElement* element)
    if (!element)
       return false;
 
-   const char* name = element->Attribute("Name");
-   if (name)
-      SetName(name);
+   const tinyxml2::XMLElement* nameElement = element->FirstChildElement("Name");
+   if (nameElement && nameElement->GetText())
+      SetName(nameElement->GetText());
+   else if (element->Attribute("Name"))
+      SetName(element->Attribute("Name"));
 
    return true;
 }

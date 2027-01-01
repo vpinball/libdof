@@ -162,14 +162,26 @@ tinyxml2::XMLElement* PacLed64::ToXml(tinyxml2::XMLDocument& doc) const
    tinyxml2::XMLElement* element = doc.NewElement(GetXmlElementName().c_str());
 
    if (!GetName().empty())
-      element->SetAttribute("Name", GetName().c_str());
+   {
+      tinyxml2::XMLElement* nameElement = doc.NewElement("Name");
+      nameElement->SetText(GetName().c_str());
+      element->InsertEndChild(nameElement);
+   }
 
-   element->SetAttribute("Id", m_id);
+   tinyxml2::XMLElement* idElement = doc.NewElement("Id");
+   idElement->SetText(m_id);
+   element->InsertEndChild(idElement);
 
    if (m_minUpdateIntervalMsSet)
-      element->SetAttribute("MinUpdateIntervalMs", m_minUpdateIntervalMs);
+   {
+      tinyxml2::XMLElement* intervalElement = doc.NewElement("MinUpdateIntervalMs");
+      intervalElement->SetText(m_minUpdateIntervalMs);
+      element->InsertEndChild(intervalElement);
+   }
 
-   element->SetAttribute("FullUpdateThreshold", m_fullUpdateThreshold);
+   tinyxml2::XMLElement* thresholdElement = doc.NewElement("FullUpdateThreshold");
+   thresholdElement->SetText(m_fullUpdateThreshold);
+   element->InsertEndChild(thresholdElement);
 
    return element;
 }
@@ -179,20 +191,29 @@ bool PacLed64::FromXml(const tinyxml2::XMLElement* element)
    if (!element)
       return false;
 
-   const char* name = element->Attribute("Name");
-   if (name)
-      SetName(name);
+   const tinyxml2::XMLElement* nameElement = element->FirstChildElement("Name");
+   if (nameElement && nameElement->GetText())
+      SetName(nameElement->GetText());
+   else if (element->Attribute("Name"))
+      SetName(element->Attribute("Name"));
 
-   int id = element->IntAttribute("Id", -1);
-   if (id != -1)
-      SetId(id);
+   const tinyxml2::XMLElement* idElement = element->FirstChildElement("Id");
+   if (idElement && idElement->GetText())
+      SetId(std::stoi(idElement->GetText()));
+   else if (element->Attribute("Id"))
+      SetId(element->IntAttribute("Id"));
 
-   int minInterval = element->IntAttribute("MinUpdateIntervalMs", -1);
-   if (minInterval != -1)
-      SetMinUpdateIntervalMs(minInterval);
+   const tinyxml2::XMLElement* minUpdateIntervalMsElement = element->FirstChildElement("MinUpdateIntervalMs");
+   if (minUpdateIntervalMsElement && minUpdateIntervalMsElement->GetText())
+      SetMinUpdateIntervalMs(std::stoi(minUpdateIntervalMsElement->GetText()));
+   else if (element->Attribute("MinUpdateIntervalMs"))
+      SetMinUpdateIntervalMs(element->IntAttribute("MinUpdateIntervalMs"));
 
-   int threshold = element->IntAttribute("FullUpdateThreshold", 30);
-   SetFullUpdateThreshold(threshold);
+   const tinyxml2::XMLElement* fullUpdateThresholdElement = element->FirstChildElement("FullUpdateThreshold");
+   if (fullUpdateThresholdElement && fullUpdateThresholdElement->GetText())
+      SetFullUpdateThreshold(std::stoi(fullUpdateThresholdElement->GetText()));
+   else if (element->Attribute("FullUpdateThreshold"))
+      SetFullUpdateThreshold(element->IntAttribute("FullUpdateThreshold"));
 
    return true;
 }
