@@ -5,6 +5,7 @@
 #include <cstring>
 #include <iomanip>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <thread>
 
@@ -44,10 +45,7 @@ Pinscape::~Pinscape() { }
 void Pinscape::SetNumber(int value)
 {
    if (value < 1 || value > 16)
-   {
-      Log::Write(StringExtensions::Build("Pinscape Unit Numbers must be between 1-16. The supplied number {0} is out of range.", std::to_string(value)));
-      return;
-   }
+      throw std::runtime_error(StringExtensions::Build("Pinscape Unit Numbers must be between 1-16. The supplied number {0} is out of range.", std::to_string(value)));
 
    if (m_number != value)
    {
@@ -72,6 +70,8 @@ void Pinscape::SetNumber(int value)
          SetNumberOfOutputs(m_dev->GetNumOutputs());
          m_oldOutputValues.resize(GetNumberOfOutputs(), 255);
       }
+      else
+         throw std::runtime_error(StringExtensions::Build("Pinscape unit #{0} was not found.", std::to_string(value)));
    }
 }
 
@@ -272,15 +272,7 @@ bool Pinscape::FromXml(const tinyxml2::XMLElement* element)
    const tinyxml2::XMLElement* numberElement = element->FirstChildElement("Number");
    if (numberElement && numberElement->GetText())
    {
-      try
-      {
-         int number = std::stoi(numberElement->GetText());
-         SetNumber(number);
-      }
-      catch (...)
-      {
-         return false;
-      }
+      SetNumber(std::stoi(numberElement->GetText()));
    }
 
    const tinyxml2::XMLElement* intervalElement = element->FirstChildElement("MinCommandIntervalMs");

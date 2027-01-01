@@ -61,6 +61,7 @@ void DudesCab::SetNumber(int value)
 
       m_number = value;
 
+      AllDevices();
       auto it = std::find_if(s_devices.begin(), s_devices.end(), [this](Device* d) { return d->UnitNo() == m_number; });
 
       if (it != s_devices.end())
@@ -69,6 +70,8 @@ void DudesCab::SetNumber(int value)
          SetNumberOfOutputs(m_dev->NumOutputs());
          m_oldOutputValues.assign(GetNumberOfOutputs(), 255);
       }
+      else
+         throw std::runtime_error(StringExtensions::Build("DudesCab unit #{0} was not found.", std::to_string(value)));
    }
 }
 
@@ -857,15 +860,7 @@ bool DudesCab::FromXml(const tinyxml2::XMLElement* element)
    const tinyxml2::XMLElement* numberElement = element->FirstChildElement("Number");
    if (numberElement && numberElement->GetText())
    {
-      try
-      {
-         int number = std::stoi(numberElement->GetText());
-         SetNumber(number);
-      }
-      catch (...)
-      {
-         return false;
-      }
+      SetNumber(std::stoi(numberElement->GetText()));
    }
 
    const tinyxml2::XMLElement* intervalElement = element->FirstChildElement("MinCommandIntervalMs");

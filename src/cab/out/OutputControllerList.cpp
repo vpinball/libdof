@@ -1,10 +1,11 @@
 #include "OutputControllerList.h"
+#include <exception>
 #include <stdexcept>
-#include "DOF/Config.h"
 
 #include "../../Log.h"
 #include "../../general/StringExtensions.h"
 #include "NullOutputController.h"
+#include "../CabinetConfigException.h"
 
 #ifdef __HIDAPI__
 #include "ps/Pinscape.h"
@@ -216,28 +217,24 @@ bool OutputControllerList::FromXml(const tinyxml2::XMLElement* element)
 
       if (controller)
       {
-         bool loaded;
          try
          {
-            loaded = controller->FromXml(controllerElement);
+            if (!controller->FromXml(controllerElement))
+               throw std::runtime_error(StringExtensions::Build("the output controller {0} could not be loaded", typeName));
          }
-         catch (...)
+         catch (const std::exception& e)
          {
             delete controller;
-            throw;
+            Log::Exception(StringExtensions::Build("DirectOutput framework has encountered a exception during initialization. {0}", e.what()));
+            std::throw_with_nested(CabinetConfigException("DirectOutput framework has encountered a exception during initialization.", controllerElement->GetLineNum()));
          }
-         if (loaded)
+         if (!Contains(controller->GetName()))
          {
             push_back(controller);
             Log::Write(StringExtensions::Build("Loaded output controller: {0} ({1})", controller->GetName(), typeName));
          }
          else
-         {
-            Log::Warning(StringExtensions::Build("Failed to load output controller from XML: {0}", typeName));
             delete controller;
-            if (Config::GetInstance()->IsStrictSetup())
-               throw std::runtime_error(StringExtensions::Build("the output controller {0} could not be loaded", typeName));
-         }
       }
 
       controllerElement = controllerElement->NextSiblingElement();

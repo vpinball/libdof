@@ -119,7 +119,7 @@ void test()
 
 #### Strict setup
 
-By default, libdof carries on when its configuration cannot be used: a missing or invalid global config is replaced by the defaults, a cabinet config that cannot be loaded falls back to auto-configuration, an output controller that cannot be read is skipped, and a setting of a strip controller, `LedStrip`, motor or toy group that does not parse is logged and ignored. A host that ships its own configuration can ask for these cases to fail instead:
+By default, libdof carries on when its configuration cannot be used: a missing or invalid global config is replaced by the defaults, a cabinet config that cannot be loaded, or that has an output controller that cannot be read, such as one with a unit number out of range or a Pinscape, Pinscape Pico or Dude's Cab unit that is not connected, falls back to auto-configuration, and a setting of a strip controller, `LedStrip`, motor or toy group that does not parse is logged and ignored. A host that ships its own configuration can ask for these cases to fail instead:
 
 ```cpp
 DOF::Config::GetInstance()->SetStrictSetup(true);

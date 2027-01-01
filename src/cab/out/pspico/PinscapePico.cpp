@@ -7,6 +7,7 @@
 #include <ctime>
 #include <iomanip>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <regex>
@@ -60,10 +61,7 @@ PinscapePico::~PinscapePico() { }
 void PinscapePico::SetNumber(int value)
 {
    if (value < 1 || value > 16)
-   {
-      Log::Write(StringExtensions::Build("PinscapePico Unit Numbers must be between 1-16. The supplied number {0} is out of range.", std::to_string(value)));
-      return;
-   }
+      throw std::runtime_error(StringExtensions::Build("Pinscape Pico Unit Numbers must be between 1-16. The supplied number {0} is out of range.", std::to_string(value)));
 
    if (GetName().empty() || GetName() == StringExtensions::Build("PinscapePico {0:00}", std::to_string(m_number)))
    {
@@ -71,6 +69,9 @@ void PinscapePico::SetNumber(int value)
    }
 
    m_number = value;
+
+   if (std::none_of(s_devices.begin(), s_devices.end(), [this](Device* device) { return device->UnitNo() == m_number; }))
+      throw std::runtime_error(StringExtensions::Build("Pinscape Pico unit #{0} was not found.", std::to_string(value)));
 }
 
 void PinscapePico::SetMinCommandIntervalMs(int value)
@@ -545,15 +546,7 @@ bool PinscapePico::FromXml(const tinyxml2::XMLElement* element)
    const tinyxml2::XMLElement* numberElement = element->FirstChildElement("Number");
    if (numberElement && numberElement->GetText())
    {
-      try
-      {
-         int number = std::stoi(numberElement->GetText());
-         SetNumber(number);
-      }
-      catch (...)
-      {
-         return false;
-      }
+      SetNumber(std::stoi(numberElement->GetText()));
    }
 
    const tinyxml2::XMLElement* intervalElement = element->FirstChildElement("MinCommandIntervalMs");

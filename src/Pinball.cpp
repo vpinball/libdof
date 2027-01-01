@@ -1,5 +1,7 @@
 #include "Pinball.h"
 
+#include <exception>
+#include <filesystem>
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -9,6 +11,7 @@
 #include "Log.h"
 #include "Logger.h"
 #include "cab/Cabinet.h"
+#include "cab/CabinetConfigException.h"
 #include "cab/ICabinetOwner.h"
 #include "cab/CabinetOwner.h"
 #include "cab/out/OutputControllerList.h"
@@ -35,6 +38,60 @@ namespace
 {
 
 std::atomic<bool> s_strictSetup { false };
+
+std::string GetInnermostCause(const std::exception& e, int* line = nullptr, bool* unreadable = nullptr)
+{
+   const CabinetConfigException* configException = dynamic_cast<const CabinetConfigException*>(&e);
+   if (configException && configException->GetLine() > 0 && line)
+      *line = configException->GetLine();
+   if (configException && configException->IsUnreadable() && unreadable)
+      *unreadable = true;
+
+   try
+   {
+      std::rethrow_if_nested(e);
+   }
+   catch (const std::exception& inner)
+   {
+      return GetInnermostCause(inner, line, unreadable);
+   }
+   return e.what();
+}
+
+void LogCabinetConfigError(const std::string& filename, const std::exception& e)
+{
+   int line = 0;
+   bool unreadable = false;
+   std::string reason = GetInnermostCause(e, &line, &unreadable);
+   if (reason.length() > 200)
+      reason = reason.substr(0, 200) + "...";
+
+   std::error_code errorCode;
+   bool isEmpty = std::filesystem::file_size(filename, errorCode) == 0 && !errorCode;
+
+   Log::Warning(StringExtensions::Build("The cabinet config file could not be loaded: {0}", filename));
+   Log::Warning("The controllers and toys set up in this file will not work. DOF only uses the devices it can detect by itself.");
+   if (unreadable)
+   {
+      Log::Warning(StringExtensions::Build("What is wrong: the file can't be read. {0}", reason));
+      Log::Warning("How to fix it: close other programs that use the file, check that your user is allowed to read it, and start the table again.");
+   }
+   else if (isEmpty)
+   {
+      Log::Warning("What is wrong: the file is empty.");
+      Log::Warning("How to fix it: put back a copy of the file or create it again, and start the table again.");
+   }
+   else if (line > 0)
+   {
+      Log::Warning(StringExtensions::Build("What is wrong: there is a mistake in the file at or just before line {0}. {1}", std::to_string(line), reason));
+      Log::Warning("How to fix it: open the file in a text editor, correct the mistake around that line, save the file and start the table again.");
+   }
+   else
+   {
+      Log::Warning(StringExtensions::Build("What is wrong: {0}", reason));
+      Log::Warning("How to fix it: open the file in a text editor, correct the mistake, save the file and start the table again.");
+   }
+}
 
 }
 
@@ -170,8 +227,6 @@ void Pinball::Setup(const std::string& globalConfigFileName, const std::string& 
             try
             {
                m_cabinet = Cabinet::GetCabinetFromConfigXmlFile(cabinetConfigFile);
-               if (!m_cabinet)
-                  throw std::runtime_error("the file is not a valid cabinet config");
 
                Log::Write(StringExtensions::Build("{0} output controller definitions and {1} toy definitions loaded from cabinet config.",
                   std::to_string(static_cast<int>(m_cabinet->GetOutputControllers()->size())), std::to_string(static_cast<int>(m_cabinet->GetToys()->size()))));
@@ -194,15 +249,15 @@ void Pinball::Setup(const std::string& globalConfigFileName, const std::string& 
             }
             catch (const std::exception& e)
             {
-               Log::Exception(StringExtensions::Build("An exception occured when loading cabinet config file: {0} - {1}", cabinetConfigFile->FullName(), e.what()));
                if (Config::GetInstance()->IsStrictSetup())
                {
                   delete m_cabinet;
                   m_cabinet = nullptr;
                   std::string name = cabinetConfigFile->FullName();
                   delete cabinetConfigFile;
-                  throw std::runtime_error(StringExtensions::Build("the cabinet config {0} could not be loaded: {1}", name, e.what()));
+                  throw std::runtime_error(StringExtensions::Build("the cabinet config {0} could not be loaded: {1}", name, GetInnermostCause(e)));
                }
+               LogCabinetConfigError(cabinetConfigFile->FullName(), e);
             }
          }
          else

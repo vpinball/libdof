@@ -5,6 +5,8 @@
 #include "../cab/out/ps/Pinscape.h"
 #include "../cab/out/pspico/PinscapePico.h"
 #include "../cab/out/lw/LedWiz.h"
+#include "../cab/out/dudescab/DudesCab.h"
+#include "../cab/out/adressableledstrip/UMXControllerAutoConfigurator.h"
 #ifdef __APPLE__
 #include <hidapi/hidapi_darwin.h>
 #endif
@@ -37,6 +39,8 @@ void IOConfigurator::Shutdown()
    Pinscape::ClearDevices();
    PinscapePico::ClearDevices();
    LedWiz::ClearDevices();
+   DudesCab::ClearDevices();
+   UMXControllerAutoConfigurator::ClearDevices();
    hid_exit();
 #endif
 }
