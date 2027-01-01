@@ -207,8 +207,8 @@ void TableConfigSetting::ParseSettingData(const std::string& settingData)
                   bool validNamed = true;
                   for (size_t j = 1; j < e.length(); j++)
                   {
-                     char c = e[j];
-                     if (!std::isalnum(c) && c != '_' && c != '-' && c != ' ')
+                     unsigned char c = static_cast<unsigned char>(e[j]);
+                     if (c < 0x80 && !std::isalnum(c) && c != '_' && c != '-' && c != ' ')
                      {
                         validNamed = false;
                         break;
@@ -372,14 +372,14 @@ void TableConfigSetting::ParseSettingData(const std::string& settingData)
          m_isArea = true;
          m_isBitmap = true;
       }
-      else if (partUpper.length() == 4 && partUpper.substr(0, 3) == "AAD")
+      else if (partUpper.length() == 4 && partUpper.substr(0, 3) == "AAD" && std::string("FRD").find(partUpper[3]) != std::string::npos)
       {
          char dirChar = partUpper[3];
          m_areaBitmapAnimationDirection = (MatrixAnimationStepDirectionEnum)dirChar;
          m_isArea = true;
          m_isBitmap = true;
       }
-      else if (partUpper.length() == 4 && partUpper.substr(0, 3) == "AAB")
+      else if (partUpper.length() == 4 && partUpper.substr(0, 3) == "AAB" && std::string("OLC").find(partUpper[3]) != std::string::npos)
       {
          char behaviorChar = partUpper[3];
          m_areaBitmapAnimationBehaviour = (AnimationBehaviourEnum)behaviorChar;
@@ -450,17 +450,17 @@ void TableConfigSetting::ParseSettingData(const std::string& settingData)
          && StringExtensions::IsInteger(partUpper.substr(3, partUpper.length() - 5)))
       {
          int msValue = StringExtensions::ToInteger(partUpper.substr(3, partUpper.length() - 5));
-         m_areaSpeed = MathExtensions::Limit((int)((double)100000 / msValue), 10, 100000);
+         m_areaSpeed = static_cast<int>(std::clamp((double)100000 / msValue, 10.0, 100000.0));
          m_isArea = true;
       }
-      else if (partUpper.length() == 3 && partUpper.substr(0, 2) == "AD")
+      else if (partUpper.length() == 3 && partUpper.substr(0, 2) == "AD" && std::string("LRUD").find(partUpper[2]) != std::string::npos)
       {
          char dirChar = partUpper[2];
          m_areaDirection = (MatrixShiftDirectionEnum)dirChar;
          m_hasAreaDirection = true;
          m_isArea = true;
       }
-      else if (partUpper.length() == 4 && partUpper.substr(0, 3) == "ASD")
+      else if (partUpper.length() == 4 && partUpper.substr(0, 3) == "ASD" && std::string("LRUD").find(partUpper[3]) != std::string::npos)
       {
          char dirChar = partUpper[3];
          m_areaDirection = (MatrixShiftDirectionEnum)dirChar;
@@ -505,7 +505,7 @@ void TableConfigSetting::ParseSettingData(const std::string& settingData)
       }
       else if (partUpper.length() > 1 && partUpper.substr(0, 1) == "L" && StringExtensions::IsInteger(partUpper.substr(1)))
       {
-         m_layer = StringExtensions::ToInteger(partUpper.substr(1));
+         SetLayer(StringExtensions::ToInteger(partUpper.substr(1)));
       }
       else if (partUpper.length() > 1 && partUpper.substr(0, 1) == "W" && StringExtensions::IsInteger(partUpper.substr(1)))
       {

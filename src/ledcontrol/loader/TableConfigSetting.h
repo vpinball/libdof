@@ -86,8 +86,12 @@ public:
    void SetWaitDurationMs(int duration) { m_waitDurationMs = duration; }
 
    int GetLayer() const { return m_layer; }
-   void SetLayer(int layer) { m_layer = layer; }
-   bool HasLayer() const { return m_layer != -1; }
+   void SetLayer(int layer) 
+   {
+      m_layer = layer;
+      m_hasLayer = true;
+   }
+   bool HasLayer() const { return m_hasLayer; }
 
    bool IsArea() const { return m_isArea; }
    void SetIsArea(bool isArea) { m_isArea = isArea; }
@@ -217,6 +221,7 @@ private:
    bool m_noBool;
    int m_waitDurationMs;
    int m_layer;
+   bool m_hasLayer = false;
    bool m_isArea;
 
 
