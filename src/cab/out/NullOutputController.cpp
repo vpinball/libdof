@@ -64,9 +64,11 @@ bool NullOutputController::FromXml(const tinyxml2::XMLElement* element)
    if (!element)
       return false;
 
-   const char* name = element->Attribute("Name");
-   if (name)
-      SetName(name);
+   const tinyxml2::XMLElement* nameElement = element->FirstChildElement("Name");
+   if (nameElement && nameElement->GetText())
+      SetName(nameElement->GetText());
+   else if (element->Attribute("Name"))
+      SetName(element->Attribute("Name"));
 
    return true;
 }
