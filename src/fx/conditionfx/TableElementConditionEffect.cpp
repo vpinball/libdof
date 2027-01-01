@@ -6,6 +6,7 @@
 #include "../../table/TableElementTypeEnum.h"
 #include "../../general/StringExtensions.h"
 #include "../../Log.h"
+#include <cctype>
 #include <exprtk.hpp>
 #include <stdexcept>
 #include <algorithm>
@@ -36,6 +37,67 @@ static bool ParseTableElementVariable(const std::string& variable, TableElementT
    return StringExtensions::TryParseInt(variable.substr(1), number);
 }
 
+namespace
+{
+
+std::string TranslateCondition(const std::string& condition)
+{
+   auto isWordChar = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; };
+   auto wordAt = [&](size_t pos)
+   {
+      size_t end = pos;
+      while (end < condition.size() && isWordChar(condition[end]))
+         end++;
+      return StringExtensions::ToUpper(condition.substr(pos, end - pos));
+   };
+
+   std::string result;
+   size_t i = 0;
+   while (i < condition.size())
+   {
+      if (!isWordChar(condition[i]))
+      {
+         result += condition[i++];
+         continue;
+      }
+
+      std::string word = wordAt(i);
+      if (word != "NOT")
+      {
+         result += condition.substr(i, word.size());
+         i += word.size();
+         continue;
+      }
+
+      size_t start = i + word.size();
+      size_t end = start;
+      int depth = 0;
+      while (end < condition.size())
+      {
+         char c = condition[end];
+         if (c == '(')
+            depth++;
+         else if (c == ')' && --depth < 0)
+            break;
+         if (!isWordChar(c))
+         {
+            end++;
+            continue;
+         }
+         std::string operandWord = wordAt(end);
+         if (depth == 0 && (operandWord == "AND" || operandWord == "OR" || operandWord == "XOR"))
+            break;
+         end += operandWord.size();
+      }
+
+      result += "not(" + TranslateCondition(condition.substr(start, end - start)) + ") ";
+      i = end;
+   }
+   return result;
+}
+
+}
+
 TableElementConditionEffect::TableElementConditionEffect()
    : m_conditionExpressionValid(false)
    , m_table(nullptr)
@@ -59,7 +121,7 @@ std::vector<std::string> TableElementConditionEffect::GetVariablesInternal()
    if (StringExtensions::IsNullOrWhiteSpace(c))
       return variables;
 
-   if (!exprtk::collect_variables(StringExtensions::Replace(c, std::string(1, (char)TableElementTypeEnum::NamedElement), "NamedElement_"), variables))
+   if (!exprtk::collect_variables(TranslateCondition(StringExtensions::Replace(c, std::string(1, (char)TableElementTypeEnum::NamedElement), "NamedElement_")), variables))
    {
       Log::Warning(StringExtensions::Build("Cant extract variables from condition {0}.", m_condition));
       variables.clear();
@@ -118,7 +180,7 @@ void TableElementConditionEffect::InitCondition()
       }
    }
 
-   std::string transformedCondition = StringExtensions::Replace(m_condition, std::string(1, (char)TableElementTypeEnum::NamedElement), "NamedElement_");
+   std::string transformedCondition = TranslateCondition(StringExtensions::Replace(m_condition, std::string(1, (char)TableElementTypeEnum::NamedElement), "NamedElement_"));
 
    for (const std::string& var : variables)
    {

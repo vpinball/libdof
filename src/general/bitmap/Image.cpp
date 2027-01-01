@@ -52,15 +52,7 @@ void Image::LoadFromFile(const std::string& filename)
       return;
    }
 
-   size_t dotPos = filename.rfind('.');
-   std::string extension;
-   if (dotPos != std::string::npos)
-   {
-      extension = filename.substr(dotPos + 1);
-      std::transform(extension.begin(), extension.end(), extension.begin(), ::tolower);
-   }
-
-   if (extension == "gif")
+   if (fileSize > 4 && memcmp(buffer.data(), "GIF8", 4) == 0)
    {
       int* delays = nullptr;
       int frameCount;
