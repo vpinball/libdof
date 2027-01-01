@@ -622,10 +622,10 @@ bool TeensyStripController::FromXml(const tinyxml2::XMLElement* element)
    };
    auto toBool = [strict](const char* text)
    {
-      std::string value(text);
-      if (strict && value != "true" && value != "false")
+      bool value = false;
+      if (!StringExtensions::TryParseBoolean(text, value) && strict)
          throw std::invalid_argument(text);
-      return value == "true";
+      return value;
    };
 
    loadElement("ComPortName", [&](const char* text) { SetComPortName(text); });
