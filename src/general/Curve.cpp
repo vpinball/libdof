@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstring>
 #include <sstream>
+#include <vector>
 #include <tinyxml2/tinyxml2.h>
 
 namespace DOF
@@ -135,7 +136,10 @@ std::string Curve::CurveTypeEnumToString(CurveTypeEnum curveType)
 
 Curve::CurveTypeEnum Curve::StringToCurveTypeEnum(const std::string& str)
 {
-   std::string lowerStr = StringExtensions::ToLower(str);
+   std::string lowerStr = StringExtensions::ToLower(StringExtensions::Trim(str));
+   int number = 0;
+   if (StringExtensions::TryParseInt(lowerStr, number))
+      return static_cast<CurveTypeEnum>(number);
    if (lowerStr == "linear")
       return CurveTypeEnum::Linear;
    if (lowerStr == "linear0to224")
@@ -158,7 +162,7 @@ Curve::CurveTypeEnum Curve::StringToCurveTypeEnum(const std::string& str)
       return CurveTypeEnum::InvertedLinear;
    if (lowerStr == "swisslizardsledcurve")
       return CurveTypeEnum::SwissLizardsLedCurve;
-   return CurveTypeEnum::Linear;
+   throw std::runtime_error(StringExtensions::Build("One of the values from the CurveTypeEnum or 256 values between 0-255 are expected. Supplied data was: {0}.", str));
 }
 
 Curve::CurveTypeEnum* Curve::GetCurveTypeEnum() const
@@ -240,34 +244,23 @@ bool Curve::FromXml(const tinyxml2::XMLElement* element)
       }
       else
       {
-         std::istringstream iss(curveData);
+         std::vector<std::string> values;
+         std::istringstream iss(curveData + ",");
          std::string token;
-         int index = 0;
+         while (std::getline(iss, token, ','))
+            values.push_back(token);
 
-         while (std::getline(iss, token, ',') && index < 256)
+         if (values.size() != 256)
+            throw std::runtime_error(StringExtensions::Build("Cant parse data for curve {0}. 256 values are required, but {1} values have been found. Supplied data was {2}.", m_name,
+               std::to_string(values.size()), curveData));
+
+         for (int i = 0; i < 256; i++)
          {
-            token.erase(0, token.find_first_not_of(" \t"));
-            token.erase(token.find_last_not_of(" \t") + 1);
-
-            try
-            {
-               int value = std::stoi(token);
-               if (value < 0 || value > 255)
-               {
-                  return false;
-               }
-               m_data[index] = static_cast<uint8_t>(value);
-               index++;
-            }
-            catch (...)
-            {
-               return false;
-            }
-         }
-
-         if (index != 256)
-         {
-            return false;
+            int value = 0;
+            if (!StringExtensions::TryParseInt(values[i], value) || value < 0 || value > 255)
+               throw std::runtime_error(
+                  StringExtensions::Build("The curve data for fading curve {0} has values which are not numeric values between 0-255. Supplied data was {1}.", m_name, curveData));
+            m_data[i] = static_cast<uint8_t>(value);
          }
       }
    }

@@ -1,4 +1,6 @@
 #include "CurveList.h"
+#include "StringExtensions.h"
+#include <stdexcept>
 #include <tinyxml2/tinyxml2.h>
 
 namespace DOF
@@ -76,21 +78,18 @@ bool CurveList::FromXml(const tinyxml2::XMLElement* element)
    for (const tinyxml2::XMLElement* curveElement = element->FirstChildElement("Curve"); curveElement; curveElement = curveElement->NextSiblingElement("Curve"))
    {
       Curve* curve = new Curve();
-      if (curve->FromXml(curveElement))
+      try
       {
-         if (!curve->GetName().empty() && !Contains(curve->GetName()))
-         {
-            Add(curve->GetName(), curve);
-         }
-         else
-         {
-            delete curve;
-         }
+         curve->FromXml(curveElement);
+         if (curve->GetName().empty() || Contains(curve->GetName()))
+            throw std::runtime_error(StringExtensions::Build("The curve name {0} is missing or used more than once.", curve->GetName()));
       }
-      else
+      catch (...)
       {
          delete curve;
+         throw;
       }
+      Add(curve->GetName(), curve);
    }
 
    return true;
