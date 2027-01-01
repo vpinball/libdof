@@ -3,6 +3,9 @@
 #include "../../Cabinet.h"
 #include "../OutputControllerList.h"
 #include "../Output.h"
+#include "../../overrides/TableOverrideSettings.h"
+#include "../../schedules/ScheduledSettings.h"
+#include "../../sequencer/SequentialOutputSettings.h"
 #include "../../toys/ToyList.h"
 #include "../../toys/lwequivalent/LedWizEquivalent.h"
 #include "../../../Log.h"
@@ -105,7 +108,18 @@ void PacUIO::OnOutputValueChanged(IOutput* output)
 
    InitializeUnits();
    PacUIOUnit* s = s_pacUIOUnits.at(m_id);
-   s->UpdateValue(on);
+
+   IOutput* overriddenOutput = TableOverrideSettings::GetInstance()->GetNewRecalculatedOutput(output, 27, m_id);
+   IOutput* sequentialOutput = SequentialOutputSettings::GetInstance().GetNextOutput(overriddenOutput, 27, m_id);
+   IOutput* scheduledOutput = ScheduledSettings::GetInstance().GetNewRecalculatedOutput(sequentialOutput, 27, m_id);
+   s->UpdateValue(scheduledOutput);
+
+   if (scheduledOutput != sequentialOutput)
+      delete scheduledOutput;
+   if (sequentialOutput != overriddenOutput)
+      delete sequentialOutput;
+   if (overriddenOutput != output)
+      delete overriddenOutput;
 }
 
 PacUIO::PacUIO() { }

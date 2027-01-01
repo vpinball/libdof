@@ -9,7 +9,7 @@ namespace DOF
 
 TableOverrideSettingDevice::TableOverrideSettingDevice()
    : m_configPostfixID(0)
-   , m_outputPercent(100)
+   , m_outputPercent(0)
 {
 }
 
@@ -28,6 +28,30 @@ void TableOverrideSettingDevice::SetOutputs(const std::string& outputs)
 {
    m_outputs = outputs;
    ParseOutputs();
+}
+
+bool TableOverrideSettingDevice::FromXml(const tinyxml2::XMLElement* element)
+{
+   if (!element)
+      return false;
+
+   const tinyxml2::XMLElement* nameElement = element->FirstChildElement("Name");
+   if (nameElement && nameElement->GetText())
+      m_name = nameElement->GetText();
+
+   const tinyxml2::XMLElement* configElement = element->FirstChildElement("ConfigPostfixID");
+   if (configElement)
+      configElement->QueryIntText(&m_configPostfixID);
+
+   const tinyxml2::XMLElement* outputsElement = element->FirstChildElement("Outputs");
+   if (outputsElement && outputsElement->GetText())
+      SetOutputs(outputsElement->GetText());
+
+   const tinyxml2::XMLElement* percentElement = element->FirstChildElement("OutputPercent");
+   if (percentElement)
+      percentElement->QueryIntText(&m_outputPercent);
+
+   return true;
 }
 
 void TableOverrideSettingDevice::ParseOutputs()

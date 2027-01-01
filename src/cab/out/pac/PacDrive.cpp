@@ -4,6 +4,8 @@
 #include "../../../general/StringExtensions.h"
 #include "../../Cabinet.h"
 #include "../Output.h"
+#include "../../overrides/TableOverrideSettings.h"
+#include "../../schedules/ScheduledSettings.h"
 #include "../../../cab/CabinetOwner.h"
 
 #include <algorithm>
@@ -91,7 +93,14 @@ void PacDrive::OnOutputValueChanged(IOutput* output)
 
    if (s_pacDriveInstance)
    {
-      s_pacDriveInstance->UpdateValue(on);
+      IOutput* overriddenOutput = TableOverrideSettings::GetInstance()->GetNewRecalculatedOutput(output, 19, 0);
+      IOutput* scheduledOutput = ScheduledSettings::GetInstance().GetNewRecalculatedOutput(overriddenOutput, 19, 0);
+      s_pacDriveInstance->UpdateValue(scheduledOutput);
+
+      if (scheduledOutput != overriddenOutput)
+         delete scheduledOutput;
+      if (overriddenOutput != output)
+         delete overriddenOutput;
    }
 }
 

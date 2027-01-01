@@ -405,11 +405,6 @@ bool Cabinet::FromXml(const tinyxml2::XMLElement* element)
       m_curves->FromXml(curvesElement);
    }
 
-   const tinyxml2::XMLElement* tableOverrideElement = element->FirstChildElement("TableOverrideSettings");
-   if (tableOverrideElement)
-   {
-   }
-
    const tinyxml2::XMLElement* toysElement = element->FirstChildElement("Toys");
    if (toysElement && m_toys)
    {
@@ -429,6 +424,10 @@ bool Cabinet::FromXml(const tinyxml2::XMLElement* element)
       SequentialOutputSettings& sequentialSettings = SequentialOutputSettings::GetInstance();
       sequentialSettings.FromXml(sequentialElement);
    }
+
+   const tinyxml2::XMLElement* tableOverrideElement = element->FirstChildElement("TableOverrideSettings");
+   if (tableOverrideElement)
+      TableOverrideSettings::GetInstance()->FromXml(tableOverrideElement);
 
    return true;
 }

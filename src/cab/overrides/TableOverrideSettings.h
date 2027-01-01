@@ -22,6 +22,8 @@ public:
    const std::string& GetActiveRomName() const { return m_activeRomName; }
    void SetActiveRomName(const std::string& activeRomName) { m_activeRomName = activeRomName; }
 
+   bool FromXml(const tinyxml2::XMLElement* element);
+
    void ActivateOverrides();
 
    TableOverrideSettingDevice* GetActiveDevice(IOutput* currentOutput, bool recalculateOutputValue, int startingDeviceIndex, int currentDeviceIndex);

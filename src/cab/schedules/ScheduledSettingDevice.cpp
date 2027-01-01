@@ -12,7 +12,7 @@ ScheduledSettingDevice::ScheduledSettingDevice()
    : m_name("")
    , m_configPostfixID(0)
    , m_outputs("")
-   , m_outputPercent(100)
+   , m_outputPercent(0)
 {
 }
 
