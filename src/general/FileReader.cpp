@@ -21,6 +21,9 @@ std::string FileReader::ReadFileToString(const std::string& filename)
    in.seekg(0, std::ios::beg);
    in.read(&contents[0], contents.size());
 
+   if (contents.compare(0, 3, "\xEF\xBB\xBF") == 0)
+      contents.erase(0, 3);
+
    return contents;
 }
 

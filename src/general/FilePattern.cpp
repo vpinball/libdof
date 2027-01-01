@@ -4,6 +4,7 @@
 #include "Path.h"
 #include "StringExtensions.h"
 
+#include <algorithm>
 #include <filesystem>
 
 namespace DOF
@@ -27,6 +28,9 @@ void FilePattern::SetPattern(const std::string& pattern)
 std::string FilePattern::ReplacePlaceholders(const std::unordered_map<std::string, std::string>& replaceValues) const
 {
    std::string result = m_pattern;
+#ifndef _WIN32
+   std::replace(result.begin(), result.end(), '\\', '/');
+#endif
    for (auto const& kv : replaceValues)
    {
       std::string ph = "{" + kv.first + "}";
