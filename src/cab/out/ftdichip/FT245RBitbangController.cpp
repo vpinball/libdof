@@ -458,15 +458,7 @@ bool FT245RBitbangController::FromXml(const tinyxml2::XMLElement* element)
    const tinyxml2::XMLElement* idElement = element->FirstChildElement("Id");
    if (idElement && idElement->GetText())
    {
-      try
-      {
-         int id = std::stoi(idElement->GetText());
-         SetId(id);
-      }
-      catch (...)
-      {
-         return false;
-      }
+      SetId(std::stoi(idElement->GetText()));
    }
 
    return true;

@@ -6,6 +6,7 @@
 #include "../general/FileReader.h"
 #include "../general/CurveList.h"
 #include "../general/color/ColorList.h"
+#include "CabinetConfigException.h"
 #include "CabinetOutputList.h"
 #include "out/IAutoConfigOutputController.h"
 #include "out/OutputControllerList.h"
@@ -15,6 +16,7 @@
 #include "overrides/TableOverrideSettings.h"
 #include <sstream>
 #include <exception>
+#include <stdexcept>
 
 #ifdef __HIDAPI__
 #include "out/ps/Pinscape.h"
@@ -117,7 +119,16 @@ void Cabinet::AutoConfig()
 #endif
 
    for (auto& item : items)
-      item->AutoConfig(this);
+   {
+      try
+      {
+         item->AutoConfig(this);
+      }
+      catch (const std::exception& e)
+      {
+         Log::Exception(StringExtensions::Build("A exception occurred during auto configuration for output controller(s): {0}", e.what()));
+      }
+   }
 
    for (auto& item : items)
       delete item;
@@ -183,9 +194,9 @@ Cabinet* Cabinet::GetCabinetFromConfigXmlFile(const std::string& filename)
    {
       xml = FileReader::ReadFileToString(filename);
    }
-   catch (...)
+   catch (const std::exception& e)
    {
-      Log::Exception(StringExtensions::Build("Could not load cabinet config from {0}.", filename));
+      throw CabinetConfigException(e.what(), 0, true);
    }
 
    return GetCabinetFromConfigXml(xml);
@@ -193,42 +204,23 @@ Cabinet* Cabinet::GetCabinetFromConfigXmlFile(const std::string& filename)
 
 Cabinet* Cabinet::GetCabinetFromConfigXml(const std::string& configXml)
 {
-   if (configXml.empty())
-   {
-      Log::Warning("Cannot load cabinet config from empty XML");
-      return nullptr;
-   }
-
    tinyxml2::XMLDocument doc;
    if (doc.Parse(configXml.c_str()) != tinyxml2::XML_SUCCESS)
-   {
-      Log::Exception(StringExtensions::Build("Could not parse cabinet config XML: {0}", doc.ErrorStr()));
-      return nullptr;
-   }
+      throw CabinetConfigException(doc.ErrorStr(), doc.ErrorLineNum());
 
    tinyxml2::XMLElement* root = doc.FirstChildElement("Cabinet");
    if (!root)
-   {
-      Log::Exception("Cabinet config XML missing root Cabinet element");
-      return nullptr;
-   }
+      throw CabinetConfigException("The root element Cabinet is missing.", doc.RootElement() ? doc.RootElement()->GetLineNum() : 0);
 
    Cabinet* cabinet = new Cabinet();
-   bool loaded;
    try
    {
-      loaded = cabinet->FromXml(root);
+      cabinet->FromXml(root);
    }
    catch (...)
    {
       delete cabinet;
       throw;
-   }
-   if (!loaded)
-   {
-      delete cabinet;
-      Log::Exception("Failed to deserialize cabinet config from XML");
-      return nullptr;
    }
 
    return cabinet;

@@ -412,14 +412,7 @@ bool LedWiz::FromXml(const tinyxml2::XMLElement* element)
    const tinyxml2::XMLElement* numberElement = element->FirstChildElement("Number");
    if (numberElement && numberElement->GetText())
    {
-      try
-      {
-         SetNumber(std::stoi(numberElement->GetText()));
-      }
-      catch (...)
-      {
-         return false;
-      }
+      SetNumber(std::stoi(numberElement->GetText()));
    }
 
    const tinyxml2::XMLElement* intervalElement = element->FirstChildElement("MinCommandIntervalMs");
